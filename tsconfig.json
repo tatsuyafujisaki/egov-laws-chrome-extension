@@ -1,31 +1,31 @@
 {
   "$schema": "https://www.schemastore.org/tsconfig",
   "compilerOptions": {
-    "allowImportingTsExtensions": true,
-    "module": "esnext",
-    "moduleResolution": "bundler",
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
+    "erasableSyntaxOnly": true,
+    "exactOptionalPropertyTypes": true,
     "lib": [
       "esnext",
       "dom",
       "dom.iterable"
     ],
-    "types": [
-      "chrome-types",
-      "node"
-    ],
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "noEmit": true,
-    "erasableSyntaxOnly": true,
-    "verbatimModuleSyntax": true,
-    "allowUnreachableCode": false,
-    "allowUnusedLabels": false,
-    "exactOptionalPropertyTypes": true,
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true,
     "noImplicitReturns": true,
     "noPropertyAccessFromIndexSignature": true,
     "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
-    "noUnusedParameters": true
+    "noUnusedParameters": true,
+    "rewriteRelativeImportExtensions": true,
+    "types": [
+      "chrome-types",
+      "node"
+    ],
+    "verbatimModuleSyntax": true
   },
   "include": [
     "src/**/*",
