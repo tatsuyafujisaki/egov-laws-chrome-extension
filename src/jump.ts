@@ -1,8 +1,12 @@
 import {arabicToJapanese} from './numeral-converter.ts';
 
+const JUMP_HIGHLIGHT_NAME = 'egov-jump';
+
 let inputBuffer = '';
 let inputTimeout: number | undefined;
 let jumpTimeout: number | undefined;
+let highlightTimeout: number | undefined;
+let highlightSheet: CSSStyleSheet | null = null;
 let hudElement: HTMLDivElement | null = null;
 
 /**
@@ -286,106 +290,86 @@ function scrollToArticle(input: string) {
   }
 }
 
+function ensureHighlightStyleSheet() {
+  if (!highlightSheet) {
+    highlightSheet = new CSSStyleSheet();
+    highlightSheet.replaceSync(`
+      ::highlight(${JUMP_HIGHLIGHT_NAME}) {
+        background-color: rgba(255, 230, 0, 0.45);
+        color: #1a1a1a;
+        text-decoration: underline 2px rgba(217, 155, 0, 0.8);
+        text-shadow: 0 0 12px rgba(255, 215, 0, 0.3);
+      }
+    `);
+  }
+  if (!document.adoptedStyleSheets.includes(highlightSheet)) {
+    document.adoptedStyleSheets = [
+      ...document.adoptedStyleSheets,
+      highlightSheet,
+    ];
+  }
+}
+
 /**
  * 指定したテキストのみをハイライトする
  */
 function applyPremiumHighlight(node: HTMLElement, searchText: string) {
-  const textContent = node.textContent || '';
+  if (!CSS.highlights) return;
 
-  // Try to find the exact match in the original text (allowing for spaces)
-  const escapedText = searchText
-    .split('')
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  const textNodes: Text[] = [];
+  let currentNode = walker.nextNode();
+  while (currentNode) {
+    textNodes.push(currentNode as Text);
+    currentNode = walker.nextNode();
+  }
+  const first = textNodes[0];
+  const last = textNodes[textNodes.length - 1];
+  if (!first || !last) return;
+
+  const fullText = textNodes.map(tn => tn.data).join('');
+  const escapedText = Array.from(searchText)
     .map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     .join('\\s*');
-  const regex = new RegExp(escapedText, 'i');
-  const match = textContent.match(regex);
+  const match = new RegExp(escapedText, 'i').exec(fullText);
 
-  if (!match || match.index === undefined) {
-    // Fallback if regex fails: highlight the whole node
-    highlightWholeNode(node);
-    return;
-  }
+  const range = new Range();
+  if (match && match[0].length > 0) {
+    const matchStart = match.index;
+    const matchEnd = matchStart + match[0].length;
+    let offset = 0;
+    let startSet = false;
+    let endSet = false;
 
-  const matchStart = match.index;
-  const matchEnd = matchStart + match[0].length;
-
-  // Use Range to wrap the text
-  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null);
-  let currentChar = 0;
-  const range = document.createRange();
-  let startNode: Text | null = null;
-  let startOffset = 0;
-  let endNode: Text | null = null;
-  let endOffset = 0;
-
-  let cn: Node | null;
-  while ((cn = walker.nextNode())) {
-    const tn = cn as Text;
-    const len = tn.textContent?.length || 0;
-
-    if (!startNode && currentChar + len > matchStart) {
-      startNode = tn;
-      startOffset = matchStart - currentChar;
+    for (const tn of textNodes) {
+      const nextOffset = offset + tn.data.length;
+      if (!startSet && nextOffset > matchStart) {
+        range.setStart(tn, matchStart - offset);
+        startSet = true;
+      }
+      if (startSet && nextOffset >= matchEnd) {
+        range.setEnd(tn, matchEnd - offset);
+        endSet = true;
+        break;
+      }
+      offset = nextOffset;
     }
-    if (startNode && currentChar + len >= matchEnd) {
-      endNode = tn;
-      endOffset = matchEnd - currentChar;
-      break;
-    }
-    currentChar += len;
-  }
-
-  if (startNode && endNode) {
-    range.setStart(startNode, startOffset);
-    range.setEnd(endNode, endOffset);
-
-    const span = document.createElement('span');
-    Object.assign(span.style, {
-      backgroundColor: 'rgba(255, 230, 0, 0.45)', // Premium gold highlight
-      boxShadow: '0 0 12px rgba(255, 215, 0, 0.3)',
-      borderRadius: '4px',
-      padding: '2px 0',
-      transition: 'all 0.6s cubic-bezier(0.4, 0, 0.2, 1)',
-      cursor: 'default',
-    });
-
-    try {
-      range.surroundContents(span);
-
-      // Animate out
-      setTimeout(() => {
-        span.style.backgroundColor = 'transparent';
-        span.style.boxShadow = 'none';
-        setTimeout(() => {
-          // Unwrap safely
-          if (span.parentNode) {
-            const parent = span.parentNode;
-            while (span.firstChild) parent.insertBefore(span.firstChild, span);
-            parent.removeChild(span);
-            parent.normalize();
-          }
-        }, 600);
-      }, 2000);
-    } catch {
-      highlightWholeNode(node);
-    }
+    if (!startSet || !endSet) return;
   } else {
-    highlightWholeNode(node);
+    range.setStart(first, 0);
+    range.setEnd(last, last.data.length);
   }
-}
 
-function highlightWholeNode(node: HTMLElement) {
-  const originalBg = node.style.backgroundColor;
-  const originalTransition = node.style.transition;
+  ensureHighlightStyleSheet();
+  if (highlightTimeout !== undefined) {
+    window.clearTimeout(highlightTimeout);
+  }
+  CSS.highlights.delete(JUMP_HIGHLIGHT_NAME);
+  CSS.highlights.set(JUMP_HIGHLIGHT_NAME, new Highlight(range));
 
-  node.style.transition = 'all 0.6s cubic-bezier(0.4, 0, 0.2, 1)';
-  node.style.backgroundColor = 'rgba(255, 230, 0, 0.35)';
-
-  setTimeout(() => {
-    node.style.backgroundColor = originalBg;
-    setTimeout(() => {
-      node.style.transition = originalTransition;
-    }, 600);
+  highlightTimeout = window.setTimeout(() => {
+    CSS.highlights.delete(JUMP_HIGHLIGHT_NAME);
+    highlightTimeout = undefined;
   }, 2000);
 }
 
