@@ -1,8 +1,8 @@
 on:
   push:
     paths:
-      - "*.yaml"
-      - "*.yml"
+      - "**/*.yaml"
+      - "**/*.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
       - run: go install github.com/google/yamlfmt/cmd/yamlfmt@latest
-      - run: yamlfmt -lint .
+      - run: yamlfmt --lint .
