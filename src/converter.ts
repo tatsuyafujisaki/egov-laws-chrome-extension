@@ -1,4 +1,4 @@
-import { japaneseToArabic } from './numeral-converter';
+import {japaneseToArabic} from './numeral-converter.ts';
 
 const japaneseNumeralToArabicNumeral: {[key: string]: number} = {
   〇: 0,

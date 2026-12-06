@@ -1,4 +1,4 @@
-import {convertJapaneseNumeralToNumber} from './converter';
+import {convertJapaneseNumeralToNumber} from './converter.ts';
 
 // Tags to exclude from translation
 const EXCLUDED_TAGS = new Set([

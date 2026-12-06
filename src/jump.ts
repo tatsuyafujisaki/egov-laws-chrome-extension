@@ -1,4 +1,4 @@
-import { arabicToJapanese } from './numeral-converter';
+import {arabicToJapanese} from './numeral-converter.ts';
 
 let inputBuffer = '';
 let inputTimeout: number | undefined;

@@ -1,2 +1,2 @@
-import './content';
-import './jump';
+import './content.ts';
+import './jump.ts';

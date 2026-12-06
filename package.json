@@ -5,5 +5,9 @@
     "typescript": "latest",
     "vite": "latest"
   },
-  "private": true
+  "engines": {
+    "node": ">=23.6.0"
+  },
+  "private": true,
+  "type": "module"
 }
