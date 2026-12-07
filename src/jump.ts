@@ -132,8 +132,8 @@ function scrollToArticle(input: string) {
 
   const mainArticleStr = parts[0];
   if (!mainArticleStr) return;
-  const mainArticleNum = parseInt(mainArticleStr);
-  if (isNaN(mainArticleNum)) return;
+  const mainArticleNum = Number(mainArticleStr);
+  if (Number.isNaN(mainArticleNum)) return;
 
   const mainArticleHalf = parts[0]!;
   const mainArticleFull = toFullWidth(mainArticleHalf);
@@ -147,7 +147,7 @@ function scrollToArticle(input: string) {
       : '';
   const subTextJapaneseNumeral =
     subParts.length > 0
-      ? 'の' + subParts.map(s => arabicToJapanese(parseInt(s))).join('の')
+      ? 'の' + subParts.map(s => arabicToJapanese(Number(s))).join('の')
       : '';
 
   const targets = [
@@ -250,14 +250,15 @@ function scrollToArticle(input: string) {
   if (candidates.length > 0) {
     // Separate TOC candidates and main content candidates
     // TOC entries usually have very short text content and are often in a sidebar
-    const tocCandidates = candidates.filter(c => {
-      const isSidebar = c.node.closest(
-        'aside, nav, [class*="side"], [class*="tree"], [id*="side"], [id*="tree"], [class*="toc"], [id*="toc"]',
-      );
-      return isSidebar;
-    });
-
-    const mainCandidates = candidates.filter(c => !tocCandidates.includes(c));
+    const {toc: tocCandidates = [], main: mainCandidates = []} = Object.groupBy(
+      candidates,
+      c =>
+        c.node.closest(
+          'aside, nav, [class*="side"], [class*="tree"], [id*="side"], [id*="tree"], [class*="toc"], [id*="toc"]',
+        )
+          ? 'toc'
+          : 'main',
+    );
 
     // Pick the best for each
     tocCandidates.sort((a, b) => b.score - a.score);
@@ -328,9 +329,9 @@ function applyPremiumHighlight(node: HTMLElement, searchText: string) {
   if (!first || !last) return;
 
   const fullText = textNodes.map(tn => tn.data).join('');
-  const escapedText = Array.from(searchText)
-    .map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('\\s*');
+  const escapedText = Array.from(searchText, c => RegExp.escape(c)).join(
+    '\\s*',
+  );
   const match = new RegExp(escapedText, 'i').exec(fullText);
 
   const range = new Range();
