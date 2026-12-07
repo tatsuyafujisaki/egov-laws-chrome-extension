@@ -28,7 +28,6 @@ function getOrCreateHUD(): HTMLDivElement {
     transform: "translateX(-50%) translateY(30px)",
     backgroundColor: "rgba(255, 255, 255, 0.7)",
     backdropFilter: "blur(20px) saturate(180%)",
-    WebkitBackdropFilter: "blur(20px) saturate(180%)",
     padding: "16px 32px",
     borderRadius: "24px",
     boxShadow: "0 20px 40px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.05)",
@@ -226,7 +225,7 @@ function scrollToArticle(input: string) {
       // Take it if it's the first one, but try to find a child if it's a large container
       let bestChild = node;
       const children = node.querySelectorAll("*");
-      for (const child of Array.from(children)) {
+      for (const child of children) {
         const childText = (child.textContent || "").replace(/[\s,]/g, "");
         const cIndex = childText.indexOf(targetText);
         if (cIndex !== -1) {
@@ -314,8 +313,6 @@ function ensureHighlightStyleSheet() {
  * 指定したテキストのみをハイライトする
  */
 function applyPremiumHighlight(node: HTMLElement, searchText: string) {
-  if (!CSS.highlights) return;
-
   const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
   const textNodes: Text[] = [];
   let currentNode = walker.nextNode();
@@ -324,7 +321,7 @@ function applyPremiumHighlight(node: HTMLElement, searchText: string) {
     currentNode = walker.nextNode();
   }
   const first = textNodes[0];
-  const last = textNodes[textNodes.length - 1];
+  const last = textNodes.at(-1);
   if (!first || !last) return;
 
   const fullText = textNodes.map((tn) => tn.data).join("");
