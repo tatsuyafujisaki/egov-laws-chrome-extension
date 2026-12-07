@@ -1,5 +1,6 @@
 {
   "devDependencies": {
+    "@biomejs/biome": "latest",
     "@types/node": "latest",
     "chrome-types": "latest",
     "typescript": "latest",

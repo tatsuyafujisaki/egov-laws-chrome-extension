@@ -5,11 +5,7 @@
     "allowUnusedLabels": false,
     "erasableSyntaxOnly": true,
     "exactOptionalPropertyTypes": true,
-    "lib": [
-      "esnext",
-      "dom",
-      "dom.iterable"
-    ],
+    "lib": ["esnext", "dom", "dom.iterable"],
     "module": "esnext",
     "moduleResolution": "bundler",
     "noEmit": true,
@@ -21,14 +17,8 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "rewriteRelativeImportExtensions": true,
-    "types": [
-      "chrome-types",
-      "node"
-    ],
+    "types": ["chrome-types", "node"],
     "verbatimModuleSyntax": true
   },
-  "include": [
-    "src/**/*",
-    "vite.config.ts"
-  ]
+  "include": ["src/**/*", "vite.config.ts"]
 }

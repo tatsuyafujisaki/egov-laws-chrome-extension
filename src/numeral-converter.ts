@@ -19,7 +19,7 @@ export function arabicToJapanese(num: number): string {
     while (chunk > 0) {
       const d = chunk % 10;
       if (d) {
-        const digitPart = (d === 1 && j > 0) ? "" : (digits[d] ?? "");
+        const digitPart = d === 1 && j > 0 ? "" : (digits[d] ?? "");
         chunkStr = digitPart + (units[j] ?? "") + chunkStr;
       }
       chunk = Math.floor(chunk / 10);
@@ -38,9 +38,20 @@ export function arabicToJapanese(num: number): string {
  * @returns The numeric value (e.g., 123)
  */
 export function japaneseToArabic(kanji: string): number {
-  const digitMap: Record<string, number> = { "〇": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9 };
-  const pos: Record<string, number> = { "十": 10, "百": 100, "千": 1_000 };
-  const big: Record<string, number> = { "万": 1e4, "億": 1e8, "兆": 1e12, "京": 1e16 };
+  const digitMap: Record<string, number> = {
+    〇: 0,
+    一: 1,
+    二: 2,
+    三: 3,
+    四: 4,
+    五: 5,
+    六: 6,
+    七: 7,
+    八: 8,
+    九: 9,
+  };
+  const pos: Record<string, number> = { 十: 10, 百: 100, 千: 1_000 };
+  const big: Record<string, number> = { 万: 1e4, 億: 1e8, 兆: 1e12, 京: 1e16 };
 
   let total = 0;
   let section = 0;

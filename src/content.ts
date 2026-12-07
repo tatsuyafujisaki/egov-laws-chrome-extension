@@ -1,14 +1,14 @@
-import {convertJapaneseNumeralToNumber} from './converter.ts';
+import { convertJapaneseNumeralToNumber } from "./converter.ts";
 
 // Tags to exclude from translation
 const EXCLUDED_TAGS = new Set([
-  'SCRIPT',
-  'STYLE',
-  'NOSCRIPT',
-  'TEXTAREA',
-  'INPUT',
-  'CODE',
-  'PRE',
+  "SCRIPT",
+  "STYLE",
+  "NOSCRIPT",
+  "TEXTAREA",
+  "INPUT",
+  "CODE",
+  "PRE",
 ]);
 
 function shouldProcessNode(node: Node): boolean {
@@ -30,7 +30,7 @@ function processNode(node: Node) {
 
   if (
     /[〇一二三四五六七八九十百千万億兆]/.test(text) ||
-    text.includes('箇月')
+    text.includes("箇月")
   ) {
     const newText = convertJapaneseNumeralToNumber(text);
     if (newText !== text) {
@@ -50,16 +50,17 @@ function walkAndConvert(root: Node) {
   }
 
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: node => {
+    acceptNode: (node) => {
       return shouldProcessNode(node) && !processedNodes.has(node)
         ? NodeFilter.FILTER_ACCEPT
         : NodeFilter.FILTER_REJECT;
     },
   });
 
-  let node: Node | null;
-  while ((node = walker.nextNode())) {
+  let node = walker.nextNode();
+  while (node) {
     processNode(node);
+    node = walker.nextNode();
   }
 }
 
@@ -67,11 +68,13 @@ function walkAndConvert(root: Node) {
 walkAndConvert(document.body);
 
 // Observe changes with debounce/batching if needed, but for now just optimize the handlers
-const observer = new MutationObserver(mutations => {
+const observer = new MutationObserver((mutations) => {
   for (const mutation of mutations) {
-    if (mutation.type === 'childList') {
-      mutation.addedNodes.forEach(node => walkAndConvert(node));
-    } else if (mutation.type === 'characterData') {
+    if (mutation.type === "childList") {
+      for (const node of mutation.addedNodes) {
+        walkAndConvert(node);
+      }
+    } else if (mutation.type === "characterData") {
       // If text content changed, we might need to re-process
       processedNodes.delete(mutation.target);
       processNode(mutation.target);

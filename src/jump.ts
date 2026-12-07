@@ -1,8 +1,8 @@
-import {arabicToJapanese} from './numeral-converter.ts';
+import { arabicToJapanese } from "./numeral-converter.ts";
 
-const JUMP_HIGHLIGHT_NAME = 'egov-jump';
+const JUMP_HIGHLIGHT_NAME = "egov-jump";
 
-let inputBuffer = '';
+let inputBuffer = "";
 let inputTimeout: number | undefined;
 let jumpTimeout: number | undefined;
 let highlightTimeout: number | undefined;
@@ -19,33 +19,33 @@ function getOrCreateHUD(): HTMLDivElement {
   }
   if (hudElement) return hudElement;
 
-  hudElement = document.createElement('div');
-  hudElement.id = 'easy-egov-jump-hud';
+  hudElement = document.createElement("div");
+  hudElement.id = "easy-egov-jump-hud";
   Object.assign(hudElement.style, {
-    position: 'fixed',
-    bottom: '60px',
-    left: '50%',
-    transform: 'translateX(-50%) translateY(30px)',
-    backgroundColor: 'rgba(255, 255, 255, 0.7)',
-    backdropFilter: 'blur(20px) saturate(180%)',
-    WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-    padding: '16px 32px',
-    borderRadius: '24px',
-    boxShadow: '0 20px 40px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.05)',
-    border: '1px solid rgba(255, 255, 255, 0.5)',
-    color: '#1a1a1a',
-    fontSize: '24px',
-    fontWeight: '700',
+    position: "fixed",
+    bottom: "60px",
+    left: "50%",
+    transform: "translateX(-50%) translateY(30px)",
+    backgroundColor: "rgba(255, 255, 255, 0.7)",
+    backdropFilter: "blur(20px) saturate(180%)",
+    WebkitBackdropFilter: "blur(20px) saturate(180%)",
+    padding: "16px 32px",
+    borderRadius: "24px",
+    boxShadow: "0 20px 40px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.05)",
+    border: "1px solid rgba(255, 255, 255, 0.5)",
+    color: "#1a1a1a",
+    fontSize: "24px",
+    fontWeight: "700",
     fontFamily: '"Outfit", "Inter", "Roboto", sans-serif',
-    zIndex: '10000',
-    display: 'flex',
-    alignItems: 'baseline',
-    gap: '16px',
-    opacity: '0',
-    transition: 'all 0.4s cubic-bezier(0.23, 1, 0.32, 1)',
-    pointerEvents: 'none',
-    letterSpacing: '-0.02em',
-    scale: '0.9',
+    zIndex: "10000",
+    display: "flex",
+    alignItems: "baseline",
+    gap: "16px",
+    opacity: "0",
+    transition: "all 0.4s cubic-bezier(0.23, 1, 0.32, 1)",
+    pointerEvents: "none",
+    letterSpacing: "-0.02em",
+    scale: "0.9",
   });
 
   hudElement.innerHTML = `
@@ -56,7 +56,7 @@ function getOrCreateHUD(): HTMLDivElement {
     </div>
   `;
 
-  const style = document.createElement('style');
+  const style = document.createElement("style");
   style.textContent = `
     @keyframes blink {
       0%, 100% { opacity: 1; }
@@ -76,7 +76,7 @@ function getOrCreateHUD(): HTMLDivElement {
     document.body.appendChild(hudElement);
   } else {
     hudElement = null;
-    throw new Error('document.body is not available');
+    throw new Error("document.body is not available");
   }
   return hudElement;
 }
@@ -88,25 +88,25 @@ function updateHUD(text: string) {
   try {
     const hud = getOrCreateHUD();
     // HUD 内の span を直接参照（getElementById は detach 後に null を返すため）
-    const textEl = hud.querySelector<HTMLElement>('#easy-egov-jump-text');
+    const textEl = hud.querySelector<HTMLElement>("#easy-egov-jump-text");
 
     if (text.length > 0) {
       const parts = text.trim().split(/\s+/);
-      const main = parts[0] || '';
-      const sub = parts.slice(1).join('の');
-      const display = `第${main}条${sub ? 'の' + sub : ''}`;
+      const main = parts[0] || "";
+      const sub = parts.slice(1).join("の");
+      const display = `第${main}条${sub ? `の${sub}` : ""}`;
 
       if (textEl) textEl.textContent = display;
-      hud.style.opacity = '1';
-      hud.style.transform = 'translateX(-50%) translateY(0)';
-      hud.style.scale = '1';
+      hud.style.opacity = "1";
+      hud.style.transform = "translateX(-50%) translateY(0)";
+      hud.style.scale = "1";
     } else {
-      hud.style.opacity = '0';
-      hud.style.transform = 'translateX(-50%) translateY(30px)';
-      hud.style.scale = '0.9';
+      hud.style.opacity = "0";
+      hud.style.transform = "translateX(-50%) translateY(30px)";
+      hud.style.scale = "0.9";
     }
   } catch (err) {
-    console.warn('[jump] updateHUD error:', err);
+    console.warn("[jump] updateHUD error:", err);
     hudElement = null;
   }
 }
@@ -114,13 +114,13 @@ function updateHUD(text: string) {
 function resetInputBuffer() {
   if (inputTimeout) window.clearTimeout(inputTimeout);
   inputTimeout = window.setTimeout(() => {
-    inputBuffer = '';
-    updateHUD('');
+    inputBuffer = "";
+    updateHUD("");
   }, 1000);
 }
 
 function toFullWidth(s: string): string {
-  return s.replace(/[0-9]/g, m =>
+  return s.replace(/[0-9]/g, (m) =>
     String.fromCharCode(m.charCodeAt(0) + 0xfee0),
   );
 }
@@ -128,27 +128,27 @@ function toFullWidth(s: string): string {
 function scrollToArticle(input: string) {
   const trimmedInput = input.trim();
   const parts = trimmedInput.split(/\s+/);
-  if (parts.length === 0 || parts[0] === '') return;
+  if (parts.length === 0 || parts[0] === "") return;
 
   const mainArticleStr = parts[0];
   if (!mainArticleStr) return;
   const mainArticleNum = Number(mainArticleStr);
   if (Number.isNaN(mainArticleNum)) return;
 
-  const mainArticleHalf = parts[0]!;
+  const mainArticleHalf = mainArticleStr;
   const mainArticleFull = toFullWidth(mainArticleHalf);
   const mainArticleJapaneseNumeral = arabicToJapanese(mainArticleNum);
 
   const subParts = parts.slice(1);
-  const subTextHalf = subParts.length > 0 ? 'の' + subParts.join('の') : '';
+  const subTextHalf = subParts.length > 0 ? `の${subParts.join("の")}` : "";
   const subTextFull =
     subParts.length > 0
-      ? 'の' + subParts.map(s => toFullWidth(s)).join('の')
-      : '';
+      ? `の${subParts.map((s) => toFullWidth(s)).join("の")}`
+      : "";
   const subTextJapaneseNumeral =
     subParts.length > 0
-      ? 'の' + subParts.map(s => arabicToJapanese(Number(s))).join('の')
-      : '';
+      ? `の${subParts.map((s) => arabicToJapanese(Number(s))).join("の")}`
+      : "";
 
   const targets = [
     `第${mainArticleHalf}条${subTextHalf}`,
@@ -177,9 +177,9 @@ function scrollToArticle(input: string) {
 
     for (let i = 0; i < classResult.snapshotLength; i++) {
       const node = classResult.snapshotItem(i) as HTMLElement;
-      if (node.closest('a')) continue;
+      if (node.closest("a")) continue;
 
-      const normalizedText = (node.textContent || '').replace(/[\s,]/g, '');
+      const normalizedText = (node.textContent || "").replace(/[\s,]/g, "");
       const index = normalizedText.indexOf(targetText);
       if (index === -1) continue;
 
@@ -188,16 +188,16 @@ function scrollToArticle(input: string) {
       if (nextChar && /[0-9０-９の]/.test(nextChar)) continue;
 
       let score = 0;
-      const classAttr = node.getAttribute('class') || '';
+      const classAttr = node.getAttribute("class") || "";
       if (
-        classAttr.includes('ArticleTitle') ||
-        classAttr.includes('paragraphtitle')
+        classAttr.includes("ArticleTitle") ||
+        classAttr.includes("paragraphtitle")
       )
         score += 1000;
-      if (classAttr.includes('ParagraphNum')) score += 500;
+      if (classAttr.includes("ParagraphNum")) score += 500;
       if (index === 0) score += 2000;
 
-      candidates.push({node, score, text: targetText});
+      candidates.push({ node, score, text: targetText });
     }
 
     if (candidates.length > 0) break;
@@ -214,9 +214,9 @@ function scrollToArticle(input: string) {
 
     for (let i = 0; i < generalResult.snapshotLength; i++) {
       const node = generalResult.snapshotItem(i) as HTMLElement;
-      if (node.closest('a')) continue;
+      if (node.closest("a")) continue;
 
-      const normalizedText = (node.textContent || '').replace(/[\s,]/g, '');
+      const normalizedText = (node.textContent || "").replace(/[\s,]/g, "");
       const index = normalizedText.indexOf(targetText);
       if (index === -1) continue;
 
@@ -225,9 +225,9 @@ function scrollToArticle(input: string) {
 
       // Take it if it's the first one, but try to find a child if it's a large container
       let bestChild = node;
-      const children = node.querySelectorAll('*');
+      const children = node.querySelectorAll("*");
       for (const child of Array.from(children)) {
-        const childText = (child.textContent || '').replace(/[\s,]/g, '');
+        const childText = (child.textContent || "").replace(/[\s,]/g, "");
         const cIndex = childText.indexOf(targetText);
         if (cIndex !== -1) {
           const cNextChar = childText[cIndex + targetText.length];
@@ -250,15 +250,14 @@ function scrollToArticle(input: string) {
   if (candidates.length > 0) {
     // Separate TOC candidates and main content candidates
     // TOC entries usually have very short text content and are often in a sidebar
-    const {toc: tocCandidates = [], main: mainCandidates = []} = Object.groupBy(
-      candidates,
-      c =>
+    const { toc: tocCandidates = [], main: mainCandidates = [] } =
+      Object.groupBy(candidates, (c) =>
         c.node.closest(
           'aside, nav, [class*="side"], [class*="tree"], [id*="side"], [id*="tree"], [class*="toc"], [id*="toc"]',
         )
-          ? 'toc'
-          : 'main',
-    );
+          ? "toc"
+          : "main",
+      );
 
     // Pick the best for each
     tocCandidates.sort((a, b) => b.score - a.score);
@@ -271,12 +270,12 @@ function scrollToArticle(input: string) {
       // Trigger the site's own jump logic by clicking the TOC entry
       bestToc.node.click();
       // Also scroll the TOC itself to show the selection
-      bestToc.node.scrollIntoView({behavior: 'auto', block: 'center'});
+      bestToc.node.scrollIntoView({ behavior: "auto", block: "center" });
     }
 
     if (bestMain) {
       // Scroll to and highlight the article in the main content area
-      bestMain.node.scrollIntoView({behavior: 'auto', block: 'center'});
+      bestMain.node.scrollIntoView({ behavior: "auto", block: "center" });
       applyPremiumHighlight(bestMain.node, bestMain.text);
     } else if (bestToc && !bestMain) {
       // If only TOC found, highlight it there as fallback
@@ -328,11 +327,11 @@ function applyPremiumHighlight(node: HTMLElement, searchText: string) {
   const last = textNodes[textNodes.length - 1];
   if (!first || !last) return;
 
-  const fullText = textNodes.map(tn => tn.data).join('');
-  const escapedText = Array.from(searchText, c => RegExp.escape(c)).join(
-    '\\s*',
+  const fullText = textNodes.map((tn) => tn.data).join("");
+  const escapedText = Array.from(searchText, (c) => RegExp.escape(c)).join(
+    "\\s*",
   );
-  const match = new RegExp(escapedText, 'i').exec(fullText);
+  const match = new RegExp(escapedText, "i").exec(fullText);
 
   const range = new Range();
   if (match && match[0].length > 0) {
@@ -377,7 +376,7 @@ function applyPremiumHighlight(node: HTMLElement, searchText: string) {
 function triggerAutoJump() {
   if (jumpTimeout) clearTimeout(jumpTimeout);
 
-  if (inputBuffer.endsWith(' ')) {
+  if (inputBuffer.endsWith(" ")) {
     return;
   }
 
@@ -388,23 +387,23 @@ function triggerAutoJump() {
   }, 500);
 }
 
-document.addEventListener('keydown', e => {
+document.addEventListener("keydown", (e) => {
   try {
     const target = e.target as HTMLElement | null;
     if (
       !target ||
-      ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
+      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
       target.isContentEditable
     ) {
       return;
     }
 
     if (/^[0-9 ]$/.test(e.key)) {
-      if (e.key === ' ' && inputBuffer.length === 0) {
+      if (e.key === " " && inputBuffer.length === 0) {
         return;
       }
 
-      if (e.key === ' ') {
+      if (e.key === " ") {
         e.preventDefault();
       }
 
@@ -412,19 +411,19 @@ document.addEventListener('keydown', e => {
       updateHUD(inputBuffer);
       resetInputBuffer();
       triggerAutoJump();
-    } else if (e.key === 'Backspace') {
+    } else if (e.key === "Backspace") {
       if (inputBuffer.length > 0) {
         inputBuffer = inputBuffer.slice(0, -1);
         updateHUD(inputBuffer);
         resetInputBuffer();
         triggerAutoJump();
       }
-    } else if (e.key === 'Escape') {
-      inputBuffer = '';
-      updateHUD('');
+    } else if (e.key === "Escape") {
+      inputBuffer = "";
+      updateHUD("");
       if (jumpTimeout) clearTimeout(jumpTimeout);
     }
   } catch (err) {
-    console.warn('[jump] keydown handler error:', err);
+    console.warn("[jump] keydown handler error:", err);
   }
 });

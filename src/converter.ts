@@ -1,6 +1,6 @@
-import {japaneseToArabic} from './numeral-converter.ts';
+import { japaneseToArabic } from "./numeral-converter.ts";
 
-const japaneseNumeralToArabicNumeral: {[key: string]: number} = {
+const japaneseNumeralToArabicNumeral: { [key: string]: number } = {
   〇: 0,
   一: 1,
   二: 2,
@@ -13,86 +13,85 @@ const japaneseNumeralToArabicNumeral: {[key: string]: number} = {
   九: 9,
 };
 
-const KANJI_NUMS = '〇一二三四五六七八九十百千万億兆';
-const KANJI_NUMS_DOT = KANJI_NUMS + '・';
+const KANJI_NUMS = "〇一二三四五六七八九十百千万億兆";
+const KANJI_NUMS_DOT = `${KANJI_NUMS}・`;
 
 interface ConversionRule {
   pattern: RegExp;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  replace: (...args: any[]) => string;
+  replace: (match: string, p1: string, p2: string) => string;
 }
 
 const rules: ConversionRule[] = [
   // Fractions: 三分の二 -> 2/3
   {
-    pattern: new RegExp(`([${KANJI_NUMS}]+)分の([${KANJI_NUMS}]+)`, 'g'),
+    pattern: new RegExp(`([${KANJI_NUMS}]+)分の([${KANJI_NUMS}]+)`, "g"),
     replace: (_, d, n) => `${fmt(n)}/${fmt(d)}`,
   },
   // Units with commas
   ...[
-    '円',
-    '年',
-    '月',
-    '日',
-    '人',
-    '割',
-    '週',
-    '期',
-    '親等',
-    '個',
-    '歳',
-    '犯',
-    '回',
-    '以上',
-    'メートル',
-    'キロメートル',
-    'センチメートル',
-    'ミリメートル',
-  ].map(unit => ({
-    pattern: new RegExp(`([${KANJI_NUMS_DOT}]+)${unit}`, 'g'),
+    "円",
+    "年",
+    "月",
+    "日",
+    "人",
+    "割",
+    "週",
+    "期",
+    "親等",
+    "個",
+    "歳",
+    "犯",
+    "回",
+    "以上",
+    "メートル",
+    "キロメートル",
+    "センチメートル",
+    "ミリメートル",
+  ].map((unit) => ({
+    pattern: new RegExp(`([${KANJI_NUMS_DOT}]+)${unit}`, "g"),
     replace: (_: string, n: string) => `${fmt(n)}${unit}`,
   })),
   // Percentage
   {
-    pattern: new RegExp(`([${KANJI_NUMS_DOT}]+)パーセント`, 'g'),
+    pattern: new RegExp(`([${KANJI_NUMS_DOT}]+)パーセント`, "g"),
     replace: (_, n) => `${fmt(n)}%`,
   },
   // Special handling for 箇月
   {
-    pattern: new RegExp(`([${KANJI_NUMS}]+)箇月`, 'g'),
+    pattern: new RegExp(`([${KANJI_NUMS}]+)箇月`, "g"),
     replace: (_, n) => `${fmt(n)}か月`,
   },
   // Ordinals (no commas for article numbers usually)
   {
     pattern: new RegExp(
       `第([${KANJI_NUMS}]+)(?![${KANJI_NUMS}])(?!取得者|債務者|者|方|般)`,
-      'g',
+      "g",
     ),
     replace: (_, n) => `第${convertString(n)}`,
   },
   {
     pattern: new RegExp(
       `前([${KANJI_NUMS}]+)(?![${KANJI_NUMS}])(?!方|般)`,
-      'g',
+      "g",
     ),
     replace: (_, n) => `前${convertString(n)}`,
   },
   {
     pattern: new RegExp(
       `([条項章節款目\\d])((?:の[${KANJI_NUMS}]+)+)(?![${KANJI_NUMS}])(?!方|般)`,
-      'g',
+      "g",
     ),
     replace: (_: string, prefix: string, branches: string) =>
       prefix +
       branches.replace(
-        new RegExp(`の([${KANJI_NUMS}]+)`, 'g'),
+        new RegExp(`の([${KANJI_NUMS}]+)`, "g"),
         (__: string, n: string) => `の${convertString(n)}`,
       ),
   },
   // Large numbers without specific unit suffix (e.g. 二十万)
   {
-    pattern: new RegExp(`[${KANJI_NUMS}]+([万億兆])[${KANJI_NUMS}]*`, 'g'),
-    replace: match => {
+    pattern: new RegExp(`[${KANJI_NUMS}]+([万億兆])[${KANJI_NUMS}]*`, "g"),
+    replace: (match) => {
       const val = japaneseToArabic(match);
       return Number.isNaN(val) ? match : val.toLocaleString();
     },
@@ -111,16 +110,16 @@ export function convertJapaneseNumeralToNumber(text: string): string {
     result = result.replace(rule.pattern, rule.replace);
   }
   // Final cleanup for any missed 箇月
-  return result.replaceAll('箇月', 'か月');
+  return result.replaceAll("箇月", "か月");
 }
 
 function convertString(str: string): string {
   const hasUnits = /[十百千万億兆]/.test(str);
   if (!hasUnits) {
     return str
-      .split('')
-      .map(c => (c === '・' ? '.' : (japaneseNumeralToArabicNumeral[c] ?? c)))
-      .join('');
+      .split("")
+      .map((c) => (c === "・" ? "." : (japaneseNumeralToArabicNumeral[c] ?? c)))
+      .join("");
   } else {
     return japaneseToArabic(str).toString();
   }

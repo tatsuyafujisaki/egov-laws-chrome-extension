@@ -16,6 +16,7 @@ jobs:
         with:
           node-version-file: package.json
       - run: npm install --no-package-lock
+      - run: npx biome ci
       - run: npx tsc
       - run: node --test
       - run: npx vite build
