@@ -1,7 +1,13 @@
-import { JAPANESE_DIGIT_MAP, japaneseToArabic } from "./numeral-converter.ts";
+import {
+  JAPANESE_DIGIT_MAP,
+  japaneseToArabic,
+  KANJI_BIG_UNITS,
+  KANJI_NUMS,
+  KANJI_UNITS,
+} from "./numeral-converter.ts";
 
-const KANJI_NUMS = "〇一二三四五六七八九十百千万億兆";
 const KANJI_NUMS_DOT = `${KANJI_NUMS}・`;
+const KANJI_UNIT_REGEX = new RegExp(`[${KANJI_UNITS}]`);
 
 interface ConversionRule {
   pattern: RegExp;
@@ -77,7 +83,10 @@ const rules: ConversionRule[] = [
   },
   // Large numbers without specific unit suffix (e.g. 二十万)
   {
-    pattern: new RegExp(`[${KANJI_NUMS}]+([万億兆])[${KANJI_NUMS}]*`, "g"),
+    pattern: new RegExp(
+      `[${KANJI_NUMS}]+([${KANJI_BIG_UNITS}])[${KANJI_NUMS}]*`,
+      "g",
+    ),
     replace: (match) => {
       const val = japaneseToArabic(match);
       return Number.isNaN(val) ? match : val.toLocaleString("ja-JP");
@@ -106,7 +115,7 @@ function mapDigits(str: string): string {
 
 function convertString(str: string): string {
   const [intPart = "", ...fracParts] = str.split("・");
-  const convertedInt = /[十百千万億兆]/.test(intPart)
+  const convertedInt = KANJI_UNIT_REGEX.test(intPart)
     ? String(japaneseToArabic(intPart))
     : mapDigits(intPart);
   if (fracParts.length === 0) return convertedInt;

@@ -1,4 +1,5 @@
 import { convertJapaneseNumeralToNumber } from "./converter.ts";
+import { KANJI_NUM_REGEX } from "./numeral-converter.ts";
 
 // Elements to exclude from conversion
 const EXCLUDED_SELECTOR = "script, style, noscript, textarea, input, code, pre";
@@ -20,10 +21,7 @@ function convertTextNode(node: Node) {
   const text = node.textContent;
   if (!text) return;
 
-  if (
-    /[〇一二三四五六七八九十百千万億兆]/.test(text) ||
-    text.includes("箇月")
-  ) {
+  if (KANJI_NUM_REGEX.test(text) || text.includes("箇月")) {
     const newText = convertJapaneseNumeralToNumber(text);
     if (newText !== text) {
       node.textContent = newText;

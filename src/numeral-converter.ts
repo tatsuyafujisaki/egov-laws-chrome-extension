@@ -1,7 +1,3 @@
-const DIGITS = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
-const UNITS = ["", "十", "百", "千"];
-const BIG_UNITS = ["", "万", "億", "兆", "京"];
-
 export const JAPANESE_DIGIT_MAP: Record<string, number> = {
   〇: 0,
   一: 1,
@@ -25,8 +21,16 @@ const BIG_UNIT_VALUES: Record<string, number> = {
   万: 1e4,
   億: 1e8,
   兆: 1e12,
-  京: 1e16,
 };
+
+const DIGITS = ["", ...Object.keys(JAPANESE_DIGIT_MAP).slice(1)];
+const UNITS = ["", ...Object.keys(POSITIONAL_UNITS)];
+const BIG_UNITS = ["", ...Object.keys(BIG_UNIT_VALUES)];
+
+export const KANJI_BIG_UNITS = Object.keys(BIG_UNIT_VALUES).join("");
+export const KANJI_UNITS = `${Object.keys(POSITIONAL_UNITS).join("")}${KANJI_BIG_UNITS}`;
+export const KANJI_NUMS = `${Object.keys(JAPANESE_DIGIT_MAP).join("")}${KANJI_UNITS}`;
+export const KANJI_NUM_REGEX = new RegExp(`[${KANJI_NUMS}]`);
 
 /**
  * Converts an Arabic numeral to a Japanese numeral string.
