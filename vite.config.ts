@@ -11,7 +11,7 @@ export default defineConfig({
         format: "iife",
       },
     },
-    sourcemap: true,
+    target: "esnext",
     emptyOutDir: true,
   },
 });
