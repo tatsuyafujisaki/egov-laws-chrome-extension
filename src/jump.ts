@@ -1,71 +1,8 @@
+import highlightCss from "./highlight.css?inline";
+import hudCss from "./hud.css?inline";
 import { arabicToJapanese } from "./numeral-converter.ts";
 
 const JUMP_HIGHLIGHT_NAME = "egov-jump";
-
-const HUD_CSS = `
-  :host {
-    all: initial;
-  }
-  @keyframes egov-jump-blink {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0; }
-  }
-  .hud {
-    position: fixed;
-    bottom: 60px;
-    left: 50%;
-    transform: translateX(-50%) translateY(30px);
-    background-color: rgba(255, 255, 255, 0.7);
-    backdrop-filter: blur(20px) saturate(180%);
-    padding: 16px 32px;
-    border-radius: 24px;
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.5);
-    color: #1a1a1a;
-    font-size: 24px;
-    font-weight: 700;
-    font-family: "Outfit", "Inter", "Roboto", sans-serif;
-    z-index: 10000;
-    display: flex;
-    align-items: baseline;
-    gap: 16px;
-    opacity: 0;
-    transition: all 0.4s cubic-bezier(0.23, 1, 0.32, 1);
-    pointer-events: none;
-    letter-spacing: -0.02em;
-    scale: 0.9;
-  }
-  .hud.is-visible {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-    scale: 1;
-  }
-  .label {
-    opacity: 0.4;
-    font-size: 12px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-  }
-  .text-container {
-    display: flex;
-    align-items: baseline;
-    gap: 4px;
-  }
-  .text {
-    background: linear-gradient(135deg, #1a1a1a 0%, #4a4a4a 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-  .cursor {
-    width: 2px;
-    height: 24px;
-    background: #007aff;
-    display: inline-block;
-    animation: egov-jump-blink 1s infinite;
-    margin-left: 4px;
-  }
-`;
 
 interface JumpHUD {
   host: HTMLDivElement;
@@ -111,7 +48,7 @@ function getOrCreateHUD(): JumpHUD {
 
   const host = document.createElement("div");
   const shadowRoot = host.attachShadow({ mode: "closed" });
-  hudSheet ??= createStyleSheet(HUD_CSS);
+  hudSheet ??= createStyleSheet(hudCss);
   shadowRoot.adoptedStyleSheets = [hudSheet];
 
   const container = document.createElement("div");
@@ -134,7 +71,6 @@ function getOrCreateHUD(): JumpHUD {
   container.append(label, textContainer);
   shadowRoot.append(container);
   document.body.appendChild(host);
-  void container.offsetWidth;
 
   hud = { host, container, text };
   return hud;
@@ -363,14 +299,7 @@ function scrollToArticle(input: string) {
 }
 
 function ensureHighlightStyleSheet() {
-  highlightSheet ??= createStyleSheet(`
-    ::highlight(${JUMP_HIGHLIGHT_NAME}) {
-      background-color: rgba(255, 230, 0, 0.45);
-      color: #1a1a1a;
-      text-decoration: underline 2px rgba(217, 155, 0, 0.8);
-      text-shadow: 0 0 12px rgba(255, 215, 0, 0.3);
-    }
-  `);
+  highlightSheet ??= createStyleSheet(highlightCss);
   adoptStyleSheet(highlightSheet);
 }
 
