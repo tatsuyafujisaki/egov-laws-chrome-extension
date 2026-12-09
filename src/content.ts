@@ -1,30 +1,22 @@
 import { convertJapaneseNumeralToNumber } from "./converter.ts";
 
-// Tags to exclude from translation
-const EXCLUDED_TAGS = new Set([
-  "SCRIPT",
-  "STYLE",
-  "NOSCRIPT",
-  "TEXTAREA",
-  "INPUT",
-  "CODE",
-  "PRE",
-]);
-
-function shouldProcessNode(node: Node): boolean {
-  if (node.nodeType !== Node.TEXT_NODE) return false;
-  const parent = node.parentElement;
-  if (!parent) return false;
-  if (EXCLUDED_TAGS.has(parent.tagName)) return false;
-  if (parent.isContentEditable) return false;
-  return true;
-}
+// Elements to exclude from conversion
+const EXCLUDED_SELECTOR = "script, style, noscript, textarea, input, code, pre";
 
 const processedNodes = new WeakSet<Node>();
 
-function processNode(node: Node) {
-  if (!shouldProcessNode(node) || processedNodes.has(node)) return;
+function shouldProcessNode(node: Node): boolean {
+  if (node.nodeType !== Node.TEXT_NODE || processedNodes.has(node)) {
+    return false;
+  }
+  const parent = node.parentElement;
+  if (!parent) return false;
+  if (parent.isContentEditable) return false;
+  if (parent.closest(EXCLUDED_SELECTOR)) return false;
+  return true;
+}
 
+function convertTextNode(node: Node) {
   const text = node.textContent;
   if (!text) return;
 
@@ -35,9 +27,6 @@ function processNode(node: Node) {
     const newText = convertJapaneseNumeralToNumber(text);
     if (newText !== text) {
       node.textContent = newText;
-      // Mark as processed to avoid re-processing this exact node until it changes again
-      // Actually, if we change the text, characterData mutation will fire.
-      // But since we include Arabic numerals now, the test above will fail next time.
       processedNodes.add(node);
     }
   }
@@ -45,21 +34,24 @@ function processNode(node: Node) {
 
 function walkAndConvert(root: Node) {
   if (root.nodeType === Node.TEXT_NODE) {
-    processNode(root);
+    if (shouldProcessNode(root)) {
+      convertTextNode(root);
+    }
     return;
   }
 
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: (node) => {
-      return shouldProcessNode(node) && !processedNodes.has(node)
+  const walker = document.createTreeWalker(
+    root,
+    NodeFilter.SHOW_TEXT,
+    (node) =>
+      shouldProcessNode(node)
         ? NodeFilter.FILTER_ACCEPT
-        : NodeFilter.FILTER_REJECT;
-    },
-  });
+        : NodeFilter.FILTER_REJECT,
+  );
 
   let node = walker.nextNode();
   while (node) {
-    processNode(node);
+    convertTextNode(node);
     node = walker.nextNode();
   }
 }
@@ -77,7 +69,9 @@ const observer = new MutationObserver((mutations) => {
     } else if (mutation.type === "characterData") {
       // If text content changed, we might need to re-process
       processedNodes.delete(mutation.target);
-      processNode(mutation.target);
+      if (shouldProcessNode(mutation.target)) {
+        convertTextNode(mutation.target);
+      }
     }
   }
 });
