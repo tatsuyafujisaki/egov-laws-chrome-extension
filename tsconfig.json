@@ -5,9 +5,8 @@
     "allowUnusedLabels": false,
     "erasableSyntaxOnly": true,
     "exactOptionalPropertyTypes": true,
-    "lib": ["esnext", "dom", "dom.iterable"],
+    "lib": ["esnext", "dom"],
     "module": "esnext",
-    "moduleResolution": "bundler",
     "noEmit": true,
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true,
@@ -17,6 +16,7 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "rewriteRelativeImportExtensions": true,
+    "target": "esnext",
     "types": ["node"],
     "verbatimModuleSyntax": true
   },
