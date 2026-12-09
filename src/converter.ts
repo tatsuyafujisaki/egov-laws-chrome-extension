@@ -93,7 +93,7 @@ const rules: ConversionRule[] = [
     pattern: new RegExp(`[${KANJI_NUMS}]+([万億兆])[${KANJI_NUMS}]*`, "g"),
     replace: (match) => {
       const val = japaneseToArabic(match);
-      return Number.isNaN(val) ? match : val.toLocaleString();
+      return Number.isNaN(val) ? match : val.toLocaleString("ja-JP");
     },
   },
 ];
@@ -101,7 +101,7 @@ const rules: ConversionRule[] = [
 function fmt(kanji: string): string {
   const converted = convertString(kanji);
   const num = Number(converted);
-  return Number.isNaN(num) ? converted : num.toLocaleString();
+  return Number.isNaN(num) ? converted : num.toLocaleString("ja-JP");
 }
 
 export function convertJapaneseNumeralToNumber(text: string): string {
