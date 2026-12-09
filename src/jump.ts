@@ -1,13 +1,29 @@
 import { arabicToJapanese } from "./numeral-converter.ts";
 
 const JUMP_HIGHLIGHT_NAME = "egov-jump";
+const HUD_BLINK_ANIMATION_NAME = "egov-jump-blink";
 
 let inputBuffer = "";
 let inputTimeout: number | undefined;
 let jumpTimeout: number | undefined;
 let highlightTimeout: number | undefined;
 let highlightSheet: CSSStyleSheet | null = null;
+let hudSheet: CSSStyleSheet | null = null;
 let hudElement: HTMLDivElement | null = null;
+
+function createStyleSheet(css: string): CSSStyleSheet {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(css);
+  return sheet;
+}
+
+// Adopted style sheets belong to the document, so they survive the site's DOM
+// re-rendering and are never added twice.
+function adoptStyleSheet(sheet: CSSStyleSheet) {
+  if (!document.adoptedStyleSheets.includes(sheet)) {
+    document.adoptedStyleSheets.push(sheet);
+  }
+}
 
 /**
  * HUD（検索窓）を作成・取得する
@@ -51,13 +67,12 @@ function getOrCreateHUD(): HTMLDivElement {
     <span style="opacity: 0.4; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em;">Jump to</span>
     <div id="easy-egov-jump-text-container" style="display: flex; align-items: baseline; gap: 4px;">
       <span id="easy-egov-jump-text"></span>
-      <span id="easy-egov-jump-cursor" style="width: 2px; height: 24px; background: #007AFF; display: inline-block; animation: blink 1s infinite; margin-left: 4px;"></span>
+      <span id="easy-egov-jump-cursor" style="width: 2px; height: 24px; background: #007AFF; display: inline-block; animation: ${HUD_BLINK_ANIMATION_NAME} 1s infinite; margin-left: 4px;"></span>
     </div>
   `;
 
-  const style = document.createElement("style");
-  style.textContent = `
-    @keyframes blink {
+  hudSheet ??= createStyleSheet(`
+    @keyframes ${HUD_BLINK_ANIMATION_NAME} {
       0%, 100% { opacity: 1; }
       50% { opacity: 0; }
     }
@@ -66,10 +81,8 @@ function getOrCreateHUD(): HTMLDivElement {
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
-  `;
-  if (document.head) {
-    document.head.appendChild(style);
-  }
+  `);
+  adoptStyleSheet(hudSheet);
 
   if (document.body) {
     document.body.appendChild(hudElement);
@@ -290,23 +303,15 @@ function scrollToArticle(input: string) {
 }
 
 function ensureHighlightStyleSheet() {
-  if (!highlightSheet) {
-    highlightSheet = new CSSStyleSheet();
-    highlightSheet.replaceSync(`
-      ::highlight(${JUMP_HIGHLIGHT_NAME}) {
-        background-color: rgba(255, 230, 0, 0.45);
-        color: #1a1a1a;
-        text-decoration: underline 2px rgba(217, 155, 0, 0.8);
-        text-shadow: 0 0 12px rgba(255, 215, 0, 0.3);
-      }
-    `);
-  }
-  if (!document.adoptedStyleSheets.includes(highlightSheet)) {
-    document.adoptedStyleSheets = [
-      ...document.adoptedStyleSheets,
-      highlightSheet,
-    ];
-  }
+  highlightSheet ??= createStyleSheet(`
+    ::highlight(${JUMP_HIGHLIGHT_NAME}) {
+      background-color: rgba(255, 230, 0, 0.45);
+      color: #1a1a1a;
+      text-decoration: underline 2px rgba(217, 155, 0, 0.8);
+      text-shadow: 0 0 12px rgba(255, 215, 0, 0.3);
+    }
+  `);
+  adoptStyleSheet(highlightSheet);
 }
 
 /**
