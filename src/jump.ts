@@ -53,6 +53,7 @@ function getOrCreateHUD(): JumpHUD {
 
   const container = document.createElement("div");
   container.className = "hud";
+  container.popover = "manual";
 
   const label = document.createElement("span");
   label.className = "label";
@@ -89,9 +90,9 @@ function updateHUD(text: string) {
       const main = parts[0] || "";
       const sub = parts.slice(1).join("の");
       currentHud.text.textContent = `第${main}条${sub ? `の${sub}` : ""}`;
-      currentHud.container.classList.add("is-visible");
+      currentHud.container.showPopover();
     } else {
-      currentHud.container.classList.remove("is-visible");
+      currentHud.container.hidePopover();
     }
   } catch (err) {
     console.warn("[jump] updateHUD error:", err);

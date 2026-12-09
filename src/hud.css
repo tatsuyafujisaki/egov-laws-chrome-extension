@@ -14,8 +14,9 @@
 
 .hud {
   position: fixed;
-  bottom: 60px;
-  left: 50%;
+  inset: auto auto 60px 50%;
+  margin: 0;
+  overflow: visible;
   translate: -50% 30px;
   background-color: rgba(255, 255, 255, 0.7);
   backdrop-filter: blur(20px) saturate(180%);
@@ -29,21 +30,22 @@
   font-size: 24px;
   font-weight: 700;
   font-family: system-ui, sans-serif;
-  z-index: 10000;
-  display: flex;
   align-items: baseline;
   gap: 16px;
   opacity: 0;
   transition:
     opacity 0.4s cubic-bezier(0.23, 1, 0.32, 1),
     translate 0.4s cubic-bezier(0.23, 1, 0.32, 1),
-    scale 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+    scale 0.4s cubic-bezier(0.23, 1, 0.32, 1),
+    overlay 0.4s allow-discrete,
+    display 0.4s allow-discrete;
   pointer-events: none;
   letter-spacing: -0.02em;
   scale: 0.9;
 }
 
-.hud.is-visible {
+.hud:popover-open {
+  display: flex;
   opacity: 1;
   translate: -50% 0;
   scale: 1;
