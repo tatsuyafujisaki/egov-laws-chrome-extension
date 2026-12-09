@@ -1,17 +1,4 @@
-import { japaneseToArabic } from "./numeral-converter.ts";
-
-const japaneseNumeralToArabicNumeral: { [key: string]: number } = {
-  〇: 0,
-  一: 1,
-  二: 2,
-  三: 3,
-  四: 4,
-  五: 5,
-  六: 6,
-  七: 7,
-  八: 8,
-  九: 9,
-};
+import { JAPANESE_DIGIT_MAP, japaneseToArabic } from "./numeral-converter.ts";
 
 const KANJI_NUMS = "〇一二三四五六七八九十百千万億兆";
 const KANJI_NUMS_DOT = `${KANJI_NUMS}・`;
@@ -113,14 +100,15 @@ export function convertJapaneseNumeralToNumber(text: string): string {
   return result.replaceAll("箇月", "か月");
 }
 
+function mapDigits(str: string): string {
+  return Array.from(str, (c) => String(JAPANESE_DIGIT_MAP[c] ?? c)).join("");
+}
+
 function convertString(str: string): string {
-  const hasUnits = /[十百千万億兆]/.test(str);
-  if (!hasUnits) {
-    return str
-      .split("")
-      .map((c) => (c === "・" ? "." : (japaneseNumeralToArabicNumeral[c] ?? c)))
-      .join("");
-  } else {
-    return japaneseToArabic(str).toString();
-  }
+  const [intPart = "", ...fracParts] = str.split("・");
+  const convertedInt = /[十百千万億兆]/.test(intPart)
+    ? String(japaneseToArabic(intPart))
+    : mapDigits(intPart);
+  if (fracParts.length === 0) return convertedInt;
+  return [convertedInt, ...fracParts.map(mapDigits)].join(".");
 }
