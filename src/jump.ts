@@ -451,6 +451,8 @@ function triggerAutoJump() {
 
 document.addEventListener("keydown", (e) => {
   try {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+
     const target = e.target as HTMLElement | null;
     if (
       !target ||
