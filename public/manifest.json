@@ -6,8 +6,7 @@
   "content_scripts": [
     {
       "matches": ["https://laws.e-gov.go.jp/*"],
-      "js": ["main.js"],
-      "run_at": "document_idle"
+      "js": ["main.js"]
     }
   ],
   "icons": {
