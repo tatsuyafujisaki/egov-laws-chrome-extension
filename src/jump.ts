@@ -77,6 +77,20 @@ function getOrCreateHUD(): JumpHUD {
   return hud;
 }
 
+type ArticleParts = [string, ...string[]];
+
+function parseArticleParts(input: string): ArticleParts | null {
+  const [main, ...sub] = input.trim().split(/\s+/);
+  return main ? [main, ...sub] : null;
+}
+
+function formatArticle(
+  [main, ...sub]: ArticleParts,
+  mapPart: (part: string) => string = (part) => part,
+): string {
+  return `第${mapPart(main)}条${sub.map((part) => `の${mapPart(part)}`).join("")}`;
+}
+
 /**
  * HUDの表示を更新する
  */
@@ -84,12 +98,10 @@ function updateHUD(text: string) {
   try {
     if (text.length === 0 && !hud?.host.isConnected) return;
     const currentHud = getOrCreateHUD();
+    const parts = parseArticleParts(text);
 
-    if (text.length > 0) {
-      const parts = text.trim().split(/\s+/);
-      const main = parts[0] || "";
-      const sub = parts.slice(1).join("の");
-      currentHud.text.textContent = `第${main}条${sub ? `の${sub}` : ""}`;
+    if (parts) {
+      currentHud.text.textContent = formatArticle(parts);
       currentHud.container.showPopover();
     } else {
       currentHud.container.hidePopover();
@@ -141,34 +153,13 @@ function findArticleMatchIndex(
 }
 
 function scrollToArticle(input: string) {
-  const trimmedInput = input.trim();
-  const parts = trimmedInput.split(/\s+/);
-  if (parts.length === 0 || parts[0] === "") return;
-
-  const mainArticleStr = parts[0];
-  if (!mainArticleStr) return;
-  const mainArticleNum = Number(mainArticleStr);
-  if (Number.isNaN(mainArticleNum)) return;
-
-  const mainArticleHalf = mainArticleStr;
-  const mainArticleFull = toFullWidth(mainArticleHalf);
-  const mainArticleJapaneseNumeral = arabicToJapanese(mainArticleNum);
-
-  const subParts = parts.slice(1);
-  const subTextHalf = subParts.length > 0 ? `の${subParts.join("の")}` : "";
-  const subTextFull =
-    subParts.length > 0
-      ? `の${subParts.map((s) => toFullWidth(s)).join("の")}`
-      : "";
-  const subTextJapaneseNumeral =
-    subParts.length > 0
-      ? `の${subParts.map((s) => arabicToJapanese(Number(s))).join("の")}`
-      : "";
+  const parts = parseArticleParts(input);
+  if (!parts || parts.some((part) => Number.isNaN(Number(part)))) return;
 
   const targets = [
-    `第${mainArticleHalf}条${subTextHalf}`,
-    `第${mainArticleFull}条${subTextFull}`,
-    `第${mainArticleJapaneseNumeral}条${subTextJapaneseNumeral}`,
+    formatArticle(parts),
+    formatArticle(parts, toFullWidth),
+    formatArticle(parts, (part) => arabicToJapanese(Number(part))),
   ];
 
   type MatchCandidate = {
@@ -179,19 +170,17 @@ function scrollToArticle(input: string) {
 
   const candidates: MatchCandidate[] = [];
 
-  const headingElements = document.querySelectorAll(ARTICLE_HEADING_SELECTOR);
+  // 1. Try to find by class ArticleTitle, ParagraphNum, or paragraphtitle (reliable)
+  for (const node of document.querySelectorAll(ARTICLE_HEADING_SELECTOR)) {
+    if (
+      !(node instanceof HTMLElement) ||
+      node.closest(EXCLUDED_SEARCH_SELECTOR)
+    ) {
+      continue;
+    }
 
-  for (const targetText of targets) {
-    // 1. Try to find by class ArticleTitle, ParagraphNum, or paragraphtitle (reliable)
-    for (const node of headingElements) {
-      if (
-        !(node instanceof HTMLElement) ||
-        node.closest(EXCLUDED_SEARCH_SELECTOR)
-      ) {
-        continue;
-      }
-
-      const normalizedText = normalizeArticleText(node.textContent ?? "");
+    const normalizedText = normalizeArticleText(node.textContent ?? "");
+    for (const targetText of targets) {
       const index = findArticleMatchIndex(normalizedText, targetText);
       if (index === -1) continue;
 
@@ -207,11 +196,12 @@ function scrollToArticle(input: string) {
       if (index === 0) score += 2000;
 
       candidates.push({ node, score, text: targetText });
+      break;
     }
+  }
 
-    if (candidates.length > 0) break;
-
-    // 2. Fallback to general text-node walk
+  // 2. Fallback to a single general text-node walk
+  if (candidates.length === 0) {
     const seenNodes = new Set<HTMLElement>();
     const walker = document.createTreeWalker(
       document.body,
@@ -229,31 +219,36 @@ function scrollToArticle(input: string) {
       let node = textNode.parentElement;
       if (!node || node.closest(EXCLUDED_SEARCH_SELECTOR)) continue;
 
+      let matchedTarget: string | undefined;
       let index = -1;
       while (node && node !== document.body) {
         const normalizedText = normalizeArticleText(node.textContent ?? "");
-        index = findArticleMatchIndex(normalizedText, targetText);
-        if (index !== -1) break;
+        for (const targetText of targets) {
+          index = findArticleMatchIndex(normalizedText, targetText);
+          if (index !== -1) {
+            matchedTarget = targetText;
+            break;
+          }
+        }
+        if (matchedTarget) break;
 
         const lastDai = normalizedText.lastIndexOf("第");
         const tail = lastDai === -1 ? "" : normalizedText.slice(lastDai);
-        if (!tail || !targetText.startsWith(tail)) break;
+        if (!tail || !targets.some((target) => target.startsWith(tail))) break;
 
         node = node.parentElement;
       }
 
-      if (!node || node === document.body || index === -1) continue;
+      if (!node || node === document.body || !matchedTarget) continue;
       if (seenNodes.has(node)) continue;
       seenNodes.add(node);
 
       candidates.push({
         node,
         score: index === 0 ? 100 : 0,
-        text: targetText,
+        text: matchedTarget,
       });
     }
-
-    if (candidates.length > 0) break;
   }
 
   if (candidates.length > 0) {
