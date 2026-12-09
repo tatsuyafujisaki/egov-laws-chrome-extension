@@ -8,6 +8,7 @@ import {
 
 const KANJI_NUMS_DOT = `${KANJI_NUMS}・`;
 const KANJI_UNIT_REGEX = new RegExp(`[${KANJI_UNITS}]`);
+const numberFormat = new Intl.NumberFormat("ja-JP");
 
 interface ConversionRule {
   pattern: RegExp;
@@ -89,15 +90,13 @@ const rules: ConversionRule[] = [
     ),
     replace: (match) => {
       const val = japaneseToArabic(match);
-      return Number.isNaN(val) ? match : val.toLocaleString("ja-JP");
+      return Number.isNaN(val) ? match : numberFormat.format(val);
     },
   },
 ];
 
 function fmt(kanji: string): string {
-  const converted = convertString(kanji);
-  const num = Number(converted);
-  return Number.isNaN(num) ? converted : num.toLocaleString("ja-JP");
+  return convertNumeral(kanji, true);
 }
 
 export function convertJapaneseNumeralToNumber(text: string): string {
@@ -114,10 +113,23 @@ function mapDigits(str: string): string {
 }
 
 function convertString(str: string): string {
+  return convertNumeral(str, false);
+}
+
+function convertNumeral(str: string, useGrouping: boolean): string {
   const [intPart = "", ...fracParts] = str.split("・");
   const convertedInt = KANJI_UNIT_REGEX.test(intPart)
     ? String(japaneseToArabic(intPart))
     : mapDigits(intPart);
-  if (fracParts.length === 0) return convertedInt;
-  return [convertedInt, ...fracParts.map(mapDigits)].join(".");
+  const isValidNumber =
+    convertedInt !== "" &&
+    fracParts.length <= 1 &&
+    fracParts.every((part) => part !== "");
+  const num = Number(convertedInt);
+  const formattedInt =
+    useGrouping && isValidNumber && !Number.isNaN(num)
+      ? numberFormat.format(num)
+      : convertedInt;
+  if (fracParts.length === 0) return formattedInt;
+  return [formattedInt, ...fracParts.map(mapDigits)].join(".");
 }
