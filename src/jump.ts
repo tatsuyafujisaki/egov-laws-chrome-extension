@@ -1,7 +1,77 @@
 import { arabicToJapanese } from "./numeral-converter.ts";
 
 const JUMP_HIGHLIGHT_NAME = "egov-jump";
-const HUD_BLINK_ANIMATION_NAME = "egov-jump-blink";
+
+const HUD_CSS = `
+  :host {
+    all: initial;
+  }
+  @keyframes egov-jump-blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+  .hud {
+    position: fixed;
+    bottom: 60px;
+    left: 50%;
+    transform: translateX(-50%) translateY(30px);
+    background-color: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(20px) saturate(180%);
+    padding: 16px 32px;
+    border-radius: 24px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    color: #1a1a1a;
+    font-size: 24px;
+    font-weight: 700;
+    font-family: "Outfit", "Inter", "Roboto", sans-serif;
+    z-index: 10000;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    opacity: 0;
+    transition: all 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+    pointer-events: none;
+    letter-spacing: -0.02em;
+    scale: 0.9;
+  }
+  .hud.is-visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    scale: 1;
+  }
+  .label {
+    opacity: 0.4;
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .text-container {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+  .text {
+    background: linear-gradient(135deg, #1a1a1a 0%, #4a4a4a 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .cursor {
+    width: 2px;
+    height: 24px;
+    background: #007aff;
+    display: inline-block;
+    animation: egov-jump-blink 1s infinite;
+    margin-left: 4px;
+  }
+`;
+
+interface JumpHUD {
+  host: HTMLDivElement;
+  container: HTMLDivElement;
+  text: HTMLSpanElement;
+}
 
 let inputBuffer = "";
 let inputTimeout: number | undefined;
@@ -9,7 +79,7 @@ let jumpTimeout: number | undefined;
 let highlightTimeout: number | undefined;
 let highlightSheet: CSSStyleSheet | null = null;
 let hudSheet: CSSStyleSheet | null = null;
-let hudElement: HTMLDivElement | null = null;
+let hud: JumpHUD | null = null;
 
 function createStyleSheet(css: string): CSSStyleSheet {
   const sheet = new CSSStyleSheet();
@@ -28,69 +98,46 @@ function adoptStyleSheet(sheet: CSSStyleSheet) {
 /**
  * HUD（検索窓）を作成・取得する
  */
-function getOrCreateHUD(): HTMLDivElement {
+function getOrCreateHUD(): JumpHUD {
   // SPA の DOM 再レンダリングで HUD が切り離されている場合はリセット
-  if (hudElement && !hudElement.isConnected) {
-    hudElement = null;
+  if (hud && !hud.host.isConnected) {
+    hud = null;
   }
-  if (hudElement) return hudElement;
+  if (hud) return hud;
 
-  hudElement = document.createElement("div");
-  hudElement.id = "easy-egov-jump-hud";
-  Object.assign(hudElement.style, {
-    position: "fixed",
-    bottom: "60px",
-    left: "50%",
-    transform: "translateX(-50%) translateY(30px)",
-    backgroundColor: "rgba(255, 255, 255, 0.7)",
-    backdropFilter: "blur(20px) saturate(180%)",
-    padding: "16px 32px",
-    borderRadius: "24px",
-    boxShadow: "0 20px 40px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.05)",
-    border: "1px solid rgba(255, 255, 255, 0.5)",
-    color: "#1a1a1a",
-    fontSize: "24px",
-    fontWeight: "700",
-    fontFamily: '"Outfit", "Inter", "Roboto", sans-serif',
-    zIndex: "10000",
-    display: "flex",
-    alignItems: "baseline",
-    gap: "16px",
-    opacity: "0",
-    transition: "all 0.4s cubic-bezier(0.23, 1, 0.32, 1)",
-    pointerEvents: "none",
-    letterSpacing: "-0.02em",
-    scale: "0.9",
-  });
-
-  hudElement.innerHTML = `
-    <span style="opacity: 0.4; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em;">Jump to</span>
-    <div id="easy-egov-jump-text-container" style="display: flex; align-items: baseline; gap: 4px;">
-      <span id="easy-egov-jump-text"></span>
-      <span id="easy-egov-jump-cursor" style="width: 2px; height: 24px; background: #007AFF; display: inline-block; animation: ${HUD_BLINK_ANIMATION_NAME} 1s infinite; margin-left: 4px;"></span>
-    </div>
-  `;
-
-  hudSheet ??= createStyleSheet(`
-    @keyframes ${HUD_BLINK_ANIMATION_NAME} {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0; }
-    }
-    #easy-egov-jump-text {
-      background: linear-gradient(135deg, #1a1a1a 0%, #4a4a4a 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-  `);
-  adoptStyleSheet(hudSheet);
-
-  if (document.body) {
-    document.body.appendChild(hudElement);
-  } else {
-    hudElement = null;
+  if (!document.body) {
     throw new Error("document.body is not available");
   }
-  return hudElement;
+
+  const host = document.createElement("div");
+  const shadowRoot = host.attachShadow({ mode: "closed" });
+  hudSheet ??= createStyleSheet(HUD_CSS);
+  shadowRoot.adoptedStyleSheets = [hudSheet];
+
+  const container = document.createElement("div");
+  container.className = "hud";
+
+  const label = document.createElement("span");
+  label.className = "label";
+  label.textContent = "Jump to";
+
+  const textContainer = document.createElement("div");
+  textContainer.className = "text-container";
+
+  const text = document.createElement("span");
+  text.className = "text";
+
+  const cursor = document.createElement("span");
+  cursor.className = "cursor";
+
+  textContainer.append(text, cursor);
+  container.append(label, textContainer);
+  shadowRoot.append(container);
+  document.body.appendChild(host);
+  void container.offsetWidth;
+
+  hud = { host, container, text };
+  return hud;
 }
 
 /**
@@ -98,28 +145,21 @@ function getOrCreateHUD(): HTMLDivElement {
  */
 function updateHUD(text: string) {
   try {
-    const hud = getOrCreateHUD();
-    // HUD 内の span を直接参照（getElementById は detach 後に null を返すため）
-    const textEl = hud.querySelector<HTMLElement>("#easy-egov-jump-text");
+    if (text.length === 0 && !hud?.host.isConnected) return;
+    const currentHud = getOrCreateHUD();
 
     if (text.length > 0) {
       const parts = text.trim().split(/\s+/);
       const main = parts[0] || "";
       const sub = parts.slice(1).join("の");
-      const display = `第${main}条${sub ? `の${sub}` : ""}`;
-
-      if (textEl) textEl.textContent = display;
-      hud.style.opacity = "1";
-      hud.style.transform = "translateX(-50%) translateY(0)";
-      hud.style.scale = "1";
+      currentHud.text.textContent = `第${main}条${sub ? `の${sub}` : ""}`;
+      currentHud.container.classList.add("is-visible");
     } else {
-      hud.style.opacity = "0";
-      hud.style.transform = "translateX(-50%) translateY(30px)";
-      hud.style.scale = "0.9";
+      currentHud.container.classList.remove("is-visible");
     }
   } catch (err) {
     console.warn("[jump] updateHUD error:", err);
-    hudElement = null;
+    hud = null;
   }
 }
 
@@ -139,8 +179,7 @@ function toFullWidth(s: string): string {
 
 const ARTICLE_HEADING_SELECTOR =
   '[class*="ArticleTitle"], [class*="ParagraphNum"], [class*="paragraphtitle"]';
-const EXCLUDED_SEARCH_SELECTOR =
-  "a, script, style, noscript, #easy-egov-jump-hud";
+const EXCLUDED_SEARCH_SELECTOR = "a, script, style, noscript";
 const ARTICLE_CONTINUATION_REGEX = /[0-9０-９の]/;
 
 function normalizeArticleText(text: string): string {
