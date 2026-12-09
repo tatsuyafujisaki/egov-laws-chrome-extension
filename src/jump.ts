@@ -137,6 +137,33 @@ function toFullWidth(s: string): string {
   );
 }
 
+const ARTICLE_HEADING_SELECTOR =
+  '[class*="ArticleTitle"], [class*="ParagraphNum"], [class*="paragraphtitle"]';
+const EXCLUDED_SEARCH_SELECTOR =
+  "a, script, style, noscript, #easy-egov-jump-hud";
+const ARTICLE_CONTINUATION_REGEX = /[0-9０-９の]/;
+
+function normalizeArticleText(text: string): string {
+  return text.replace(/[\s,]/g, "");
+}
+
+function findArticleMatchIndex(
+  normalizedText: string,
+  targetText: string,
+): number {
+  let fromIndex = 0;
+  while (fromIndex <= normalizedText.length - targetText.length) {
+    const index = normalizedText.indexOf(targetText, fromIndex);
+    if (index === -1) return -1;
+    const nextChar = normalizedText[index + targetText.length];
+    if (!nextChar || !ARTICLE_CONTINUATION_REGEX.test(nextChar)) {
+      return index;
+    }
+    fromIndex = index + 1;
+  }
+  return -1;
+}
+
 function scrollToArticle(input: string) {
   const trimmedInput = input.trim();
   const parts = trimmedInput.split(/\s+/);
@@ -176,36 +203,30 @@ function scrollToArticle(input: string) {
 
   const candidates: MatchCandidate[] = [];
 
+  const headingElements = document.querySelectorAll(ARTICLE_HEADING_SELECTOR);
+
   for (const targetText of targets) {
     // 1. Try to find by class ArticleTitle, ParagraphNum, or paragraphtitle (reliable)
-    const classXpath = `//*[(contains(@class, "ArticleTitle") or contains(@class, "ParagraphNum") or contains(@class, "paragraphtitle")) and contains(., "${targetText}")]`;
-    const classResult = document.evaluate(
-      classXpath,
-      document,
-      null,
-      XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,
-      null,
-    );
+    for (const node of headingElements) {
+      if (
+        !(node instanceof HTMLElement) ||
+        node.closest(EXCLUDED_SEARCH_SELECTOR)
+      ) {
+        continue;
+      }
 
-    for (let i = 0; i < classResult.snapshotLength; i++) {
-      const node = classResult.snapshotItem(i) as HTMLElement;
-      if (node.closest("a")) continue;
-
-      const normalizedText = (node.textContent || "").replace(/[\s,]/g, "");
-      const index = normalizedText.indexOf(targetText);
+      const normalizedText = normalizeArticleText(node.textContent ?? "");
+      const index = findArticleMatchIndex(normalizedText, targetText);
       if (index === -1) continue;
 
-      // Check if it's a prefix
-      const nextChar = normalizedText[index + targetText.length];
-      if (nextChar && /[0-9０-９の]/.test(nextChar)) continue;
-
       let score = 0;
-      const classAttr = node.getAttribute("class") || "";
+      const classAttr = node.className;
       if (
         classAttr.includes("ArticleTitle") ||
         classAttr.includes("paragraphtitle")
-      )
+      ) {
         score += 1000;
+      }
       if (classAttr.includes("ParagraphNum")) score += 500;
       if (index === 0) score += 2000;
 
@@ -214,43 +235,43 @@ function scrollToArticle(input: string) {
 
     if (candidates.length > 0) break;
 
-    // 2. Fallback to general search
-    const generalXpath = `//*[not(self::script) and not(self::style) and contains(., "${targetText}")]`;
-    const generalResult = document.evaluate(
-      generalXpath,
-      document,
-      null,
-      XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,
-      null,
+    // 2. Fallback to general text-node walk
+    const seenNodes = new Set<HTMLElement>();
+    const walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
     );
 
-    for (let i = 0; i < generalResult.snapshotLength; i++) {
-      const node = generalResult.snapshotItem(i) as HTMLElement;
-      if (node.closest("a")) continue;
+    for (
+      let textNode = walker.nextNode();
+      textNode;
+      textNode = walker.nextNode()
+    ) {
+      const text = textNode.nodeValue;
+      if (!text?.includes("第")) continue;
 
-      const normalizedText = (node.textContent || "").replace(/[\s,]/g, "");
-      const index = normalizedText.indexOf(targetText);
-      if (index === -1) continue;
+      let node = textNode.parentElement;
+      if (!node || node.closest(EXCLUDED_SEARCH_SELECTOR)) continue;
 
-      const nextChar = normalizedText[index + targetText.length];
-      if (nextChar && /[0-9０-９の]/.test(nextChar)) continue;
+      let index = -1;
+      while (node && node !== document.body) {
+        const normalizedText = normalizeArticleText(node.textContent ?? "");
+        index = findArticleMatchIndex(normalizedText, targetText);
+        if (index !== -1) break;
 
-      // Take it if it's the first one, but try to find a child if it's a large container
-      let bestChild = node;
-      const children = node.querySelectorAll("*");
-      for (const child of children) {
-        const childText = (child.textContent || "").replace(/[\s,]/g, "");
-        const cIndex = childText.indexOf(targetText);
-        if (cIndex !== -1) {
-          const cNextChar = childText[cIndex + targetText.length];
-          if (!(cNextChar && /[0-9０-９の]/.test(cNextChar))) {
-            bestChild = child as HTMLElement;
-          }
-        }
+        const lastDai = normalizedText.lastIndexOf("第");
+        const tail = lastDai === -1 ? "" : normalizedText.slice(lastDai);
+        if (!tail || !targetText.startsWith(tail)) break;
+
+        node = node.parentElement;
       }
 
+      if (!node || node === document.body || index === -1) continue;
+      if (seenNodes.has(node)) continue;
+      seenNodes.add(node);
+
       candidates.push({
-        node: bestChild,
+        node,
         score: index === 0 ? 100 : 0,
         text: targetText,
       });
