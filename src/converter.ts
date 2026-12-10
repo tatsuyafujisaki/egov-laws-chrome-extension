@@ -10,6 +10,35 @@ const KANJI_NUMS_DOT = `${KANJI_NUMS}・`;
 const KANJI_UNIT_REGEX = new RegExp(`[${KANJI_UNITS}]`);
 const numberFormat = new Intl.NumberFormat("ja-JP");
 
+const UNITS = [
+  "円",
+  "年",
+  "月",
+  "日",
+  "人",
+  "割",
+  "週",
+  "期",
+  "親等",
+  "個",
+  "歳",
+  "犯",
+  "回",
+  "以上",
+  "メートル",
+  "キロメートル",
+  "センチメートル",
+  "ミリメートル",
+  "パーセント",
+  "箇月",
+];
+
+// Units that are rewritten instead of kept as is
+const UNIT_REPLACEMENTS: Record<string, string> = {
+  パーセント: "%",
+  箇月: "か月",
+};
+
 interface ConversionRule {
   pattern: RegExp;
   replace: (match: string, p1: string, p2: string) => string;
@@ -22,38 +51,12 @@ const rules: ConversionRule[] = [
     replace: (_, d, n) => `${fmt(n)}/${fmt(d)}`,
   },
   // Units with commas
-  ...[
-    "円",
-    "年",
-    "月",
-    "日",
-    "人",
-    "割",
-    "週",
-    "期",
-    "親等",
-    "個",
-    "歳",
-    "犯",
-    "回",
-    "以上",
-    "メートル",
-    "キロメートル",
-    "センチメートル",
-    "ミリメートル",
-  ].map((unit) => ({
-    pattern: new RegExp(`([${KANJI_NUMS_DOT}]+)${unit}`, "g"),
-    replace: (_: string, n: string) => `${fmt(n)}${unit}`,
-  })),
-  // Percentage
   {
-    pattern: new RegExp(`([${KANJI_NUMS_DOT}]+)パーセント`, "g"),
-    replace: (_, n) => `${fmt(n)}%`,
-  },
-  // Special handling for 箇月
-  {
-    pattern: new RegExp(`([${KANJI_NUMS}]+)箇月`, "g"),
-    replace: (_, n) => `${fmt(n)}か月`,
+    pattern: new RegExp(
+      `([${KANJI_NUMS}][${KANJI_NUMS_DOT}]*)(${UNITS.join("|")})`,
+      "g",
+    ),
+    replace: (_, n, unit) => `${fmt(n)}${UNIT_REPLACEMENTS[unit] ?? unit}`,
   },
   // Ordinals (no commas for article numbers usually)
   {
