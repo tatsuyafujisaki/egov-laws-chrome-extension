@@ -39,10 +39,10 @@ document.adoptedStyleSheets.push(createStyleSheet(highlightCss));
 const hudSheet = createStyleSheet(hudCss);
 
 /**
- * HUD（検索窓）を作成・取得する
+ * Returns the HUD that shows the typed article number, creating it if needed.
  */
 function getOrCreateHUD(): JumpHUD {
-  // SPA の DOM 再レンダリングで HUD が切り離されている場合はリセット
+  // Reset the HUD if the site's DOM re-rendering detached it.
   if (hud && !hud.host.isConnected) {
     hud = null;
   }
@@ -93,7 +93,7 @@ function formatArticle(
 }
 
 /**
- * HUDの表示を更新する
+ * Updates the text that the HUD shows.
  */
 function updateHUD(text: string) {
   try {
@@ -277,7 +277,7 @@ function scrollToArticle(input: string) {
 }
 
 /**
- * 指定したテキストのみをハイライトする
+ * Highlights only the given text within the node.
  */
 function highlightText(node: HTMLElement, searchText: string) {
   const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
