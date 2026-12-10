@@ -14,7 +14,6 @@ let inputBuffer = "";
 let inputTimeout: number | undefined;
 let jumpTimeout: number | undefined;
 let highlightTimeout: number | undefined;
-let hudSheet: CSSStyleSheet | null = null;
 let hud: JumpHUD | null = null;
 
 function createStyleSheet(css: string): CSSStyleSheet {
@@ -26,6 +25,8 @@ function createStyleSheet(css: string): CSSStyleSheet {
 // Adopted style sheets belong to the document, so they survive the site's DOM
 // re-rendering.
 document.adoptedStyleSheets.push(createStyleSheet(highlightCss));
+
+const hudSheet = createStyleSheet(hudCss);
 
 /**
  * HUD（検索窓）を作成・取得する
@@ -39,7 +40,6 @@ function getOrCreateHUD(): JumpHUD {
 
   const host = document.createElement("div");
   const shadowRoot = host.attachShadow({ mode: "closed" });
-  hudSheet ??= createStyleSheet(hudCss);
   shadowRoot.adoptedStyleSheets = [hudSheet];
 
   const container = document.createElement("div");
@@ -265,19 +265,17 @@ function scrollToArticle(input: string) {
       // Trigger the site's own jump logic by clicking the TOC entry
       bestToc.node.click();
       // Also scroll the TOC itself to show the selection
-      bestToc.node.scrollIntoView({ behavior: "auto", block: "center" });
+      bestToc.node.scrollIntoView({ block: "center" });
     }
 
     if (bestMain) {
       // Scroll to and highlight the article in the main content area
-      bestMain.node.scrollIntoView({ behavior: "auto", block: "center" });
+      bestMain.node.scrollIntoView({ block: "center" });
       applyPremiumHighlight(bestMain.node, bestMain.text);
     } else if (bestToc) {
       // If only TOC found, highlight it there as fallback
       applyPremiumHighlight(bestToc.node, bestToc.text);
     }
-
-    window.clearTimeout(jumpTimeout);
   }
 }
 
