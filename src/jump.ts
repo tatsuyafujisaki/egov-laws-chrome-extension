@@ -291,10 +291,10 @@ function scrollToArticle(input: string) {
 function applyPremiumHighlight(node: HTMLElement, searchText: string) {
   const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
   const textNodes: Text[] = [];
-  let currentNode = walker.nextNode();
-  while (currentNode) {
-    textNodes.push(currentNode as Text);
-    currentNode = walker.nextNode();
+  for (let current = walker.nextNode(); current; current = walker.nextNode()) {
+    if (current instanceof Text) {
+      textNodes.push(current);
+    }
   }
   const first = textNodes[0];
   const last = textNodes.at(-1);
@@ -360,11 +360,10 @@ document.addEventListener("keydown", (e) => {
   try {
     if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
 
-    const target = e.target as HTMLElement | null;
     if (
-      !target ||
-      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
-      target.isContentEditable
+      e.target instanceof HTMLElement &&
+      (e.target.matches("input, textarea, select") ||
+        e.target.isContentEditable)
     ) {
       return;
     }
