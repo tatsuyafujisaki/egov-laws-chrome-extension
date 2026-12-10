@@ -14,7 +14,6 @@ let inputBuffer = "";
 let inputTimeout: number | undefined;
 let jumpTimeout: number | undefined;
 let highlightTimeout: number | undefined;
-let highlightSheet: CSSStyleSheet | null = null;
 let hudSheet: CSSStyleSheet | null = null;
 let hud: JumpHUD | null = null;
 
@@ -25,12 +24,8 @@ function createStyleSheet(css: string): CSSStyleSheet {
 }
 
 // Adopted style sheets belong to the document, so they survive the site's DOM
-// re-rendering and are never added twice.
-function adoptStyleSheet(sheet: CSSStyleSheet) {
-  if (!document.adoptedStyleSheets.includes(sheet)) {
-    document.adoptedStyleSheets.push(sheet);
-  }
-}
+// re-rendering.
+document.adoptedStyleSheets.push(createStyleSheet(highlightCss));
 
 /**
  * HUD（検索窓）を作成・取得する
@@ -290,11 +285,6 @@ function scrollToArticle(input: string) {
   }
 }
 
-function ensureHighlightStyleSheet() {
-  highlightSheet ??= createStyleSheet(highlightCss);
-  adoptStyleSheet(highlightSheet);
-}
-
 /**
  * 指定したテキストのみをハイライトする
  */
@@ -343,7 +333,6 @@ function applyPremiumHighlight(node: HTMLElement, searchText: string) {
     range.setEnd(last, last.data.length);
   }
 
-  ensureHighlightStyleSheet();
   window.clearTimeout(highlightTimeout);
   CSS.highlights.set(JUMP_HIGHLIGHT_NAME, new Highlight(range));
 
