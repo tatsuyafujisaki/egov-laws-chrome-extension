@@ -278,10 +278,6 @@ function scrollToArticle(input: string) {
     }
 
     window.clearTimeout(jumpTimeout);
-  } else {
-    console.log(
-      `Article targets ${JSON.stringify(targets)} not found. (Input: "${input}")`,
-    );
   }
 }
 
