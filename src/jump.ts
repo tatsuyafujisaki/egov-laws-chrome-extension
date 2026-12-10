@@ -3,11 +3,21 @@ import hudCss from "./hud.css?inline";
 import { arabicToJapanese } from "./numeral-converter.ts";
 
 const JUMP_HIGHLIGHT_NAME = "egov-jump";
+const ARTICLE_HEADING_SELECTOR =
+  '[class*="ArticleTitle"], [class*="ParagraphNum"], [class*="paragraphtitle"]';
+const EXCLUDED_SEARCH_SELECTOR = "a, script, style, noscript";
+const ARTICLE_CONTINUATION_REGEX = /[\d０-９の]/;
 
 interface JumpHUD {
   host: HTMLDivElement;
   container: HTMLDivElement;
   text: HTMLSpanElement;
+}
+
+interface MatchCandidate {
+  node: HTMLElement;
+  score: number;
+  text: string;
 }
 
 let inputBuffer = "";
@@ -62,7 +72,7 @@ function getOrCreateHUD(): JumpHUD {
   textContainer.append(text, cursor);
   container.append(label, textContainer);
   shadowRoot.append(container);
-  document.body.appendChild(host);
+  document.body.append(host);
 
   hud = { host, container, text };
   return hud;
@@ -112,15 +122,8 @@ function resetInputBuffer() {
 }
 
 function toFullWidth(s: string): string {
-  return s.replace(/[0-9]/g, (m) =>
-    String.fromCharCode(m.charCodeAt(0) + 0xfee0),
-  );
+  return s.replace(/\d/g, (m) => String.fromCharCode(m.charCodeAt(0) + 0xfee0));
 }
-
-const ARTICLE_HEADING_SELECTOR =
-  '[class*="ArticleTitle"], [class*="ParagraphNum"], [class*="paragraphtitle"]';
-const EXCLUDED_SEARCH_SELECTOR = "a, script, style, noscript";
-const ARTICLE_CONTINUATION_REGEX = /[0-9０-９の]/;
 
 function normalizeArticleText(text: string): string {
   return text.replace(/[\s,]/g, "");
@@ -152,12 +155,6 @@ function scrollToArticle(input: string) {
     formatArticle(parts, toFullWidth),
     formatArticle(parts, (part) => arabicToJapanese(Number(part))),
   ];
-
-  type MatchCandidate = {
-    node: HTMLElement;
-    score: number;
-    text: string;
-  };
 
   const candidates: MatchCandidate[] = [];
 
@@ -271,10 +268,10 @@ function scrollToArticle(input: string) {
     if (bestMain) {
       // Scroll to and highlight the article in the main content area
       bestMain.node.scrollIntoView({ block: "center" });
-      applyPremiumHighlight(bestMain.node, bestMain.text);
+      highlightText(bestMain.node, bestMain.text);
     } else if (bestToc) {
       // If only TOC found, highlight it there as fallback
-      applyPremiumHighlight(bestToc.node, bestToc.text);
+      highlightText(bestToc.node, bestToc.text);
     }
   }
 }
@@ -282,7 +279,7 @@ function scrollToArticle(input: string) {
 /**
  * 指定したテキストのみをハイライトする
  */
-function applyPremiumHighlight(node: HTMLElement, searchText: string) {
+function highlightText(node: HTMLElement, searchText: string) {
   const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
   const textNodes: Text[] = [];
   for (let current = walker.nextNode(); current; current = walker.nextNode()) {
@@ -362,7 +359,7 @@ document.addEventListener("keydown", (e) => {
       return;
     }
 
-    if (/^[0-9 ]$/.test(e.key)) {
+    if (/^[\d ]$/.test(e.key)) {
       if (e.key === " " && inputBuffer.length === 0) {
         return;
       }
