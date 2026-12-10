@@ -6,6 +6,8 @@ const JUMP_HIGHLIGHT_NAME = "egov-jump";
 const ARTICLE_HEADING_SELECTOR =
   '[class*="ArticleTitle"], [class*="ParagraphNum"], [class*="paragraphtitle"]';
 const EXCLUDED_SEARCH_SELECTOR = "a, script, style, noscript";
+const TOC_SELECTOR =
+  'aside, nav, [class*="side"], [class*="tree"], [id*="side"], [id*="tree"], [class*="toc"], [id*="toc"]';
 const ARTICLE_CONTINUATION_REGEX = /[\d０-９の]/;
 
 interface JumpHUD {
@@ -146,6 +148,116 @@ function findArticleMatchIndex(
   return -1;
 }
 
+function findTargetMatch(
+  normalizedText: string,
+  targets: string[],
+): { index: number; text: string } | undefined {
+  for (const text of targets) {
+    const index = findArticleMatchIndex(normalizedText, text);
+    if (index !== -1) return { index, text };
+  }
+  return undefined;
+}
+
+/**
+ * Finds candidates among the article and paragraph headings, which is the
+ * reliable way.
+ */
+function findHeadingCandidates(targets: string[]): MatchCandidate[] {
+  const candidates: MatchCandidate[] = [];
+
+  for (const node of document.querySelectorAll(ARTICLE_HEADING_SELECTOR)) {
+    if (
+      !(node instanceof HTMLElement) ||
+      node.closest(EXCLUDED_SEARCH_SELECTOR)
+    ) {
+      continue;
+    }
+
+    const match = findTargetMatch(
+      normalizeArticleText(node.textContent ?? ""),
+      targets,
+    );
+    if (!match) continue;
+
+    let score = 0;
+    const classAttr = node.className;
+    if (
+      classAttr.includes("ArticleTitle") ||
+      classAttr.includes("paragraphtitle")
+    ) {
+      score += 1000;
+    }
+    if (classAttr.includes("ParagraphNum")) score += 500;
+    if (match.index === 0) score += 2000;
+
+    candidates.push({ node, score, text: match.text });
+  }
+
+  return candidates;
+}
+
+/**
+ * Finds candidates by walking all text nodes. This is the fallback for pages
+ * without recognizable headings.
+ */
+function findTextCandidates(targets: string[]): MatchCandidate[] {
+  const candidates: MatchCandidate[] = [];
+  const seenNodes = new Set<HTMLElement>();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+
+  for (
+    let textNode = walker.nextNode();
+    textNode;
+    textNode = walker.nextNode()
+  ) {
+    if (!textNode.nodeValue?.includes("第")) continue;
+
+    const parent = textNode.parentElement;
+    if (!parent || parent.closest(EXCLUDED_SEARCH_SELECTOR)) continue;
+
+    // The article number can be split across elements, so climb the ancestors
+    // while the text still ends with the beginning of a target.
+    for (
+      let node: HTMLElement | null = parent;
+      node && node !== document.body;
+      node = node.parentElement
+    ) {
+      const normalizedText = normalizeArticleText(node.textContent ?? "");
+      const match = findTargetMatch(normalizedText, targets);
+      if (match) {
+        if (!seenNodes.has(node)) {
+          seenNodes.add(node);
+          candidates.push({
+            node,
+            score: match.index === 0 ? 100 : 0,
+            text: match.text,
+          });
+        }
+        break;
+      }
+
+      const lastDai = normalizedText.lastIndexOf("第");
+      const tail = lastDai === -1 ? "" : normalizedText.slice(lastDai);
+      if (!tail || !targets.some((target) => target.startsWith(tail))) break;
+    }
+  }
+
+  return candidates;
+}
+
+/**
+ * Returns the candidate with the highest score, preferring the earliest one in
+ * document order on a tie.
+ */
+function pickBest(candidates: MatchCandidate[]): MatchCandidate | undefined {
+  let best: MatchCandidate | undefined;
+  for (const candidate of candidates) {
+    if (!best || candidate.score > best.score) best = candidate;
+  }
+  return best;
+}
+
 function scrollToArticle(input: string) {
   const parts = parseArticleParts(input);
   if (!parts) return;
@@ -156,123 +268,34 @@ function scrollToArticle(input: string) {
     formatArticle(parts, (part) => arabicToJapanese(Number(part))),
   ];
 
-  const candidates: MatchCandidate[] = [];
+  const headingCandidates = findHeadingCandidates(targets);
+  const candidates =
+    headingCandidates.length > 0
+      ? headingCandidates
+      : findTextCandidates(targets);
 
-  // 1. Try to find by class ArticleTitle, ParagraphNum, or paragraphtitle (reliable)
-  for (const node of document.querySelectorAll(ARTICLE_HEADING_SELECTOR)) {
-    if (
-      !(node instanceof HTMLElement) ||
-      node.closest(EXCLUDED_SEARCH_SELECTOR)
-    ) {
-      continue;
-    }
+  // Separate the table of contents (TOC) candidates from the main content
+  // candidates. TOC entries are usually in a sidebar.
+  const { toc = [], main = [] } = Object.groupBy(candidates, (c) =>
+    c.node.closest(TOC_SELECTOR) ? "toc" : "main",
+  );
+  const bestToc = pickBest(toc);
+  const bestMain = pickBest(main);
 
-    const normalizedText = normalizeArticleText(node.textContent ?? "");
-    for (const targetText of targets) {
-      const index = findArticleMatchIndex(normalizedText, targetText);
-      if (index === -1) continue;
-
-      let score = 0;
-      const classAttr = node.className;
-      if (
-        classAttr.includes("ArticleTitle") ||
-        classAttr.includes("paragraphtitle")
-      ) {
-        score += 1000;
-      }
-      if (classAttr.includes("ParagraphNum")) score += 500;
-      if (index === 0) score += 2000;
-
-      candidates.push({ node, score, text: targetText });
-      break;
-    }
+  if (bestToc) {
+    // Trigger the site's own jump logic by clicking the TOC entry
+    bestToc.node.click();
+    // Also scroll the TOC itself to show the selection
+    bestToc.node.scrollIntoView({ block: "center" });
   }
 
-  // 2. Fallback to a single general text-node walk
-  if (candidates.length === 0) {
-    const seenNodes = new Set<HTMLElement>();
-    const walker = document.createTreeWalker(
-      document.body,
-      NodeFilter.SHOW_TEXT,
-    );
-
-    for (
-      let textNode = walker.nextNode();
-      textNode;
-      textNode = walker.nextNode()
-    ) {
-      const text = textNode.nodeValue;
-      if (!text?.includes("第")) continue;
-
-      let node = textNode.parentElement;
-      if (!node || node.closest(EXCLUDED_SEARCH_SELECTOR)) continue;
-
-      let matchedTarget: string | undefined;
-      let index = -1;
-      while (node && node !== document.body) {
-        const normalizedText = normalizeArticleText(node.textContent ?? "");
-        for (const targetText of targets) {
-          index = findArticleMatchIndex(normalizedText, targetText);
-          if (index !== -1) {
-            matchedTarget = targetText;
-            break;
-          }
-        }
-        if (matchedTarget) break;
-
-        const lastDai = normalizedText.lastIndexOf("第");
-        const tail = lastDai === -1 ? "" : normalizedText.slice(lastDai);
-        if (!tail || !targets.some((target) => target.startsWith(tail))) break;
-
-        node = node.parentElement;
-      }
-
-      if (!node || node === document.body || !matchedTarget) continue;
-      if (seenNodes.has(node)) continue;
-      seenNodes.add(node);
-
-      candidates.push({
-        node,
-        score: index === 0 ? 100 : 0,
-        text: matchedTarget,
-      });
-    }
-  }
-
-  if (candidates.length > 0) {
-    // Separate TOC candidates and main content candidates
-    // TOC entries usually have very short text content and are often in a sidebar
-    const { toc: tocCandidates = [], main: mainCandidates = [] } =
-      Object.groupBy(candidates, (c) =>
-        c.node.closest(
-          'aside, nav, [class*="side"], [class*="tree"], [id*="side"], [id*="tree"], [class*="toc"], [id*="toc"]',
-        )
-          ? "toc"
-          : "main",
-      );
-
-    // Pick the best for each
-    tocCandidates.sort((a, b) => b.score - a.score);
-    mainCandidates.sort((a, b) => b.score - a.score);
-
-    const bestToc = tocCandidates[0];
-    const bestMain = mainCandidates[0];
-
-    if (bestToc) {
-      // Trigger the site's own jump logic by clicking the TOC entry
-      bestToc.node.click();
-      // Also scroll the TOC itself to show the selection
-      bestToc.node.scrollIntoView({ block: "center" });
-    }
-
-    if (bestMain) {
-      // Scroll to and highlight the article in the main content area
-      bestMain.node.scrollIntoView({ block: "center" });
-      highlightText(bestMain.node, bestMain.text);
-    } else if (bestToc) {
-      // If only TOC found, highlight it there as fallback
-      highlightText(bestToc.node, bestToc.text);
-    }
+  if (bestMain) {
+    // Scroll to and highlight the article in the main content area
+    bestMain.node.scrollIntoView({ block: "center" });
+    highlightText(bestMain.node, bestMain.text);
+  } else if (bestToc) {
+    // If only TOC found, highlight it there as fallback
+    highlightText(bestToc.node, bestToc.text);
   }
 }
 
