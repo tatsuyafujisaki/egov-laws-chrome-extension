@@ -109,7 +109,7 @@ function updateHUD(text: string) {
 }
 
 function resetInputBuffer() {
-  if (inputTimeout) window.clearTimeout(inputTimeout);
+  window.clearTimeout(inputTimeout);
   inputTimeout = window.setTimeout(() => {
     inputBuffer = "";
     updateHUD("");
@@ -282,7 +282,7 @@ function scrollToArticle(input: string) {
       applyPremiumHighlight(bestToc.node, bestToc.text);
     }
 
-    if (jumpTimeout) clearTimeout(jumpTimeout);
+    window.clearTimeout(jumpTimeout);
   } else {
     console.log(
       `Article targets ${JSON.stringify(targets)} not found. (Input: "${input}")`,
@@ -344,9 +344,7 @@ function applyPremiumHighlight(node: HTMLElement, searchText: string) {
   }
 
   ensureHighlightStyleSheet();
-  if (highlightTimeout !== undefined) {
-    window.clearTimeout(highlightTimeout);
-  }
+  window.clearTimeout(highlightTimeout);
   CSS.highlights.set(JUMP_HIGHLIGHT_NAME, new Highlight(range));
 
   highlightTimeout = window.setTimeout(() => {
@@ -356,7 +354,7 @@ function applyPremiumHighlight(node: HTMLElement, searchText: string) {
 }
 
 function triggerAutoJump() {
-  if (jumpTimeout) clearTimeout(jumpTimeout);
+  window.clearTimeout(jumpTimeout);
 
   if (inputBuffer.endsWith(" ")) {
     return;
@@ -405,7 +403,7 @@ document.addEventListener("keydown", (e) => {
     } else if (e.key === "Escape") {
       inputBuffer = "";
       updateHUD("");
-      if (jumpTimeout) clearTimeout(jumpTimeout);
+      window.clearTimeout(jumpTimeout);
     }
   } catch (err) {
     console.warn("[jump] keydown handler error:", err);
