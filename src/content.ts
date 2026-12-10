@@ -2,74 +2,85 @@ import { convertJapaneseNumeralToNumber } from "./converter.ts";
 import { KANJI_NUM_REGEX } from "./numeral-converter.ts";
 
 // Elements to exclude from conversion
-const EXCLUDED_SELECTOR = "script, style, noscript, textarea, input, code, pre";
+const EXCLUDED_SELECTOR = "script, style, noscript, textarea, code, pre";
 
-const processedNodes = new WeakSet<Node>();
+const convertedTexts = new WeakMap<Text, string>();
 
-function shouldProcessNode(node: Node): boolean {
-  if (node.nodeType !== Node.TEXT_NODE || processedNodes.has(node)) {
-    return false;
-  }
-  const parent = node.parentElement;
-  if (!parent) return false;
-  if (parent.isContentEditable) return false;
-  if (parent.closest(EXCLUDED_SELECTOR)) return false;
-  return true;
+function isExcludedElement(element: Element): boolean {
+  return (
+    (element instanceof HTMLElement && element.isContentEditable) ||
+    element.matches(EXCLUDED_SELECTOR)
+  );
 }
 
-function convertTextNode(node: Node) {
-  const text = node.textContent;
-  if (!text) return;
+function isInExcludedSubtree(element: Element | null): boolean {
+  return (
+    !element ||
+    (element instanceof HTMLElement && element.isContentEditable) ||
+    element.closest(EXCLUDED_SELECTOR) !== null
+  );
+}
 
-  if (KANJI_NUM_REGEX.test(text) || text.includes("箇月")) {
-    const newText = convertJapaneseNumeralToNumber(text);
-    if (newText !== text) {
-      node.textContent = newText;
-      processedNodes.add(node);
-    }
+function convertTextNode(node: Text) {
+  const text = node.data;
+  if (!text || convertedTexts.get(node) === text) return;
+  if (!KANJI_NUM_REGEX.test(text) && !text.includes("箇月")) return;
+
+  const newText = convertJapaneseNumeralToNumber(text);
+  convertedTexts.set(node, newText);
+  if (newText !== text) {
+    node.data = newText;
   }
 }
 
 function walkAndConvert(root: Node) {
-  if (root.nodeType === Node.TEXT_NODE) {
-    if (shouldProcessNode(root)) {
+  if (!root.isConnected) return;
+
+  if (root instanceof Text) {
+    if (!isInExcludedSubtree(root.parentElement)) {
       convertTextNode(root);
     }
     return;
   }
 
+  if (!(root instanceof Element) || isInExcludedSubtree(root)) return;
+
   const walker = document.createTreeWalker(
     root,
-    NodeFilter.SHOW_TEXT,
-    (node) =>
-      shouldProcessNode(node)
-        ? NodeFilter.FILTER_ACCEPT
-        : NodeFilter.FILTER_REJECT,
+    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+    (node) => {
+      if (node instanceof Element) {
+        return isExcludedElement(node)
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_SKIP;
+      }
+      return NodeFilter.FILTER_ACCEPT;
+    },
   );
 
-  let node = walker.nextNode();
-  while (node) {
-    convertTextNode(node);
-    node = walker.nextNode();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node instanceof Text) {
+      convertTextNode(node);
+    }
   }
 }
 
 // Initial conversion
 walkAndConvert(document.body);
 
-// Observe changes with debounce/batching if needed, but for now just optimize the handlers
 const observer = new MutationObserver((mutations) => {
   for (const mutation of mutations) {
     if (mutation.type === "childList") {
       for (const node of mutation.addedNodes) {
         walkAndConvert(node);
       }
-    } else if (mutation.type === "characterData") {
-      // If text content changed, we might need to re-process
-      processedNodes.delete(mutation.target);
-      if (shouldProcessNode(mutation.target)) {
-        convertTextNode(mutation.target);
-      }
+    } else if (
+      mutation.type === "characterData" &&
+      mutation.target instanceof Text &&
+      convertedTexts.get(mutation.target) !== mutation.target.data &&
+      !isInExcludedSubtree(mutation.target.parentElement)
+    ) {
+      convertTextNode(mutation.target);
     }
   }
 });

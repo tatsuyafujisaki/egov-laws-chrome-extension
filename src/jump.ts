@@ -42,10 +42,6 @@ function getOrCreateHUD(): JumpHUD {
   }
   if (hud) return hud;
 
-  if (!document.body) {
-    throw new Error("document.body is not available");
-  }
-
   const host = document.createElement("div");
   const shadowRoot = host.attachShadow({ mode: "closed" });
   hudSheet ??= createStyleSheet(hudCss);
@@ -154,7 +150,7 @@ function findArticleMatchIndex(
 
 function scrollToArticle(input: string) {
   const parts = parseArticleParts(input);
-  if (!parts || parts.some((part) => Number.isNaN(Number(part)))) return;
+  if (!parts) return;
 
   const targets = [
     formatArticle(parts),
@@ -281,7 +277,7 @@ function scrollToArticle(input: string) {
       // Scroll to and highlight the article in the main content area
       bestMain.node.scrollIntoView({ behavior: "auto", block: "center" });
       applyPremiumHighlight(bestMain.node, bestMain.text);
-    } else if (bestToc && !bestMain) {
+    } else if (bestToc) {
       // If only TOC found, highlight it there as fallback
       applyPremiumHighlight(bestToc.node, bestToc.text);
     }
@@ -318,7 +314,7 @@ function applyPremiumHighlight(node: HTMLElement, searchText: string) {
   const escapedText = Array.from(searchText, (c) => RegExp.escape(c)).join(
     "\\s*",
   );
-  const match = new RegExp(escapedText, "i").exec(fullText);
+  const match = new RegExp(escapedText).exec(fullText);
 
   const range = new Range();
   if (match && match[0].length > 0) {
@@ -351,7 +347,6 @@ function applyPremiumHighlight(node: HTMLElement, searchText: string) {
   if (highlightTimeout !== undefined) {
     window.clearTimeout(highlightTimeout);
   }
-  CSS.highlights.delete(JUMP_HIGHLIGHT_NAME);
   CSS.highlights.set(JUMP_HIGHLIGHT_NAME, new Highlight(range));
 
   highlightTimeout = window.setTimeout(() => {
