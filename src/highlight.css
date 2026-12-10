@@ -1,6 +1,6 @@
 ::highlight(egov-jump) {
-  background-color: rgb(255 230 0 / 0.45);
-  color: #1a1a1a;
-  text-decoration: underline 2px rgb(217 155 0 / 0.8);
-  text-shadow: 0 0 12px rgb(255 215 0 / 0.3);
+	background-color: rgb(255 230 0 / 0.45);
+	color: #1a1a1a;
+	text-decoration: underline 2px rgb(217 155 0 / 0.8);
+	text-shadow: 0 0 12px rgb(255 215 0 / 0.3);
 }

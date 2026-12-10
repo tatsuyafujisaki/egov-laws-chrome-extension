@@ -1,13 +1,13 @@
 {
-  "devDependencies": {
-    "@biomejs/biome": "latest",
-    "@types/node": "latest",
-    "typescript": "latest",
-    "vite": "latest"
-  },
-  "engines": {
-    "node": ">=23.6.0"
-  },
-  "private": true,
-  "type": "module"
+	"devDependencies": {
+		"@biomejs/biome": "latest",
+		"@types/node": "latest",
+		"typescript": "latest",
+		"vite": "latest"
+	},
+	"engines": {
+		"node": ">=23.6.0"
+	},
+	"private": true,
+	"type": "module"
 }
