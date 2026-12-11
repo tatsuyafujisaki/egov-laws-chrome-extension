@@ -10,10 +10,20 @@ const TOC_SELECTOR =
 	'aside, nav, [class*="side"], [class*="tree"], [id*="side"], [id*="tree"], [class*="toc"], [id*="toc"]';
 const ARTICLE_CONTINUATION_REGEX = /[\d０-９の]/;
 
+const HUD_HTML = `
+	<div class="hud" popover="manual">
+		<span class="label">Jump to</span>
+		<div class="text-container">
+			<span class="text"></span>
+			<span class="cursor"></span>
+		</div>
+	</div>
+`;
+
 interface JumpHUD {
-	host: HTMLDivElement;
-	container: HTMLDivElement;
-	text: HTMLSpanElement;
+	host: HTMLElement;
+	container: HTMLElement;
+	text: HTMLElement;
 }
 
 interface MatchCandidate {
@@ -54,26 +64,10 @@ function getOrCreateHUD(): JumpHUD {
 	const shadowRoot = host.attachShadow({ mode: "closed" });
 	shadowRoot.adoptedStyleSheets = [hudSheet];
 
-	const container = document.createElement("div");
-	container.className = "hud";
-	container.popover = "manual";
-
-	const label = document.createElement("span");
-	label.className = "label";
-	label.textContent = "Jump to";
-
-	const textContainer = document.createElement("div");
-	textContainer.className = "text-container";
-
-	const text = document.createElement("span");
-	text.className = "text";
-
-	const cursor = document.createElement("span");
-	cursor.className = "cursor";
-
-	textContainer.append(text, cursor);
-	container.append(label, textContainer);
-	shadowRoot.append(container);
+	shadowRoot.setHTMLUnsafe(HUD_HTML);
+	const container = shadowRoot.querySelector<HTMLElement>(".hud");
+	const text = shadowRoot.querySelector<HTMLElement>(".text");
+	if (!container || !text) throw new Error("The HUD template is broken.");
 	document.body.append(host);
 
 	hud = { host, container, text };
@@ -98,20 +92,15 @@ function formatArticle(
  * Updates the text that the HUD shows.
  */
 function updateHUD(text: string) {
-	try {
-		if (text.length === 0 && !hud?.host.isConnected) return;
-		const currentHud = getOrCreateHUD();
-		const parts = parseArticleParts(text);
+	if (text.length === 0 && !hud?.host.isConnected) return;
+	const currentHud = getOrCreateHUD();
+	const parts = parseArticleParts(text);
 
-		if (parts) {
-			currentHud.text.textContent = formatArticle(parts);
-			currentHud.container.showPopover();
-		} else {
-			currentHud.container.hidePopover();
-		}
-	} catch (err) {
-		console.warn("[jump] updateHUD error:", err);
-		hud = null;
+	if (parts) {
+		currentHud.text.textContent = formatArticle(parts);
+		currentHud.container.showPopover();
+	} else {
+		currentHud.container.hidePopover();
 	}
 }
 
@@ -371,43 +360,38 @@ function triggerAutoJump() {
 }
 
 document.addEventListener("keydown", (e) => {
-	try {
-		if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+	if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
 
-		if (
-			e.target instanceof HTMLElement &&
-			(e.target.matches("input, textarea, select") ||
-				e.target.isContentEditable)
-		) {
+	if (
+		e.target instanceof HTMLElement &&
+		(e.target.matches("input, textarea, select") || e.target.isContentEditable)
+	) {
+		return;
+	}
+
+	if (/^[\d ]$/.test(e.key)) {
+		if (e.key === " " && inputBuffer.length === 0) {
 			return;
 		}
 
-		if (/^[\d ]$/.test(e.key)) {
-			if (e.key === " " && inputBuffer.length === 0) {
-				return;
-			}
+		if (e.key === " ") {
+			e.preventDefault();
+		}
 
-			if (e.key === " ") {
-				e.preventDefault();
-			}
-
-			inputBuffer += e.key;
+		inputBuffer += e.key;
+		updateHUD(inputBuffer);
+		resetInputBuffer();
+		triggerAutoJump();
+	} else if (e.key === "Backspace") {
+		if (inputBuffer.length > 0) {
+			inputBuffer = inputBuffer.slice(0, -1);
 			updateHUD(inputBuffer);
 			resetInputBuffer();
 			triggerAutoJump();
-		} else if (e.key === "Backspace") {
-			if (inputBuffer.length > 0) {
-				inputBuffer = inputBuffer.slice(0, -1);
-				updateHUD(inputBuffer);
-				resetInputBuffer();
-				triggerAutoJump();
-			}
-		} else if (e.key === "Escape") {
-			inputBuffer = "";
-			updateHUD("");
-			window.clearTimeout(jumpTimeout);
 		}
-	} catch (err) {
-		console.warn("[jump] keydown handler error:", err);
+	} else if (e.key === "Escape") {
+		inputBuffer = "";
+		updateHUD("");
+		window.clearTimeout(jumpTimeout);
 	}
 });
