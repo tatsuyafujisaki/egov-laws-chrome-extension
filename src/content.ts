@@ -1,5 +1,6 @@
 import { convertJapaneseNumeralToNumber } from "./converter.ts";
 import { KANJI_NUM_REGEX } from "./numeral-converter.ts";
+import { walkTextNodes } from "./text-nodes.ts";
 
 // Elements to exclude from conversion
 const EXCLUDED_SELECTOR = "script, style, noscript, textarea, code, pre";
@@ -38,23 +39,8 @@ function walkAndConvert(root: Node) {
 
 	if (!(root instanceof Element) || isInExcludedSubtree(root)) return;
 
-	const walker = document.createTreeWalker(
-		root,
-		NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
-		(node) => {
-			if (node instanceof Element) {
-				return isInExcludedSubtree(node)
-					? NodeFilter.FILTER_REJECT
-					: NodeFilter.FILTER_SKIP;
-			}
-			return NodeFilter.FILTER_ACCEPT;
-		},
-	);
-
-	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-		if (node instanceof Text) {
-			convertTextNode(node);
-		}
+	for (const node of walkTextNodes(root, isInExcludedSubtree)) {
+		convertTextNode(node);
 	}
 }
 

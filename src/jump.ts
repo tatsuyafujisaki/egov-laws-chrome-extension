@@ -1,6 +1,7 @@
 import highlightCss from "./highlight.css?inline";
 import hudCss from "./hud.css?inline";
 import { arabicToJapanese } from "./numeral-converter.ts";
+import { walkTextNodes } from "./text-nodes.ts";
 
 const JUMP_HIGHLIGHT_NAME = "egov-jump";
 // Class name fragments that identify headings. A heading earns each score once
@@ -196,14 +197,9 @@ function findHeadingCandidates(targets: string[]): MatchCandidate[] {
 function findTextCandidates(targets: string[]): MatchCandidate[] {
 	const candidates: MatchCandidate[] = [];
 	const seenNodes = new Set<HTMLElement>();
-	const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 
-	for (
-		let textNode = walker.nextNode();
-		textNode;
-		textNode = walker.nextNode()
-	) {
-		if (!textNode.nodeValue?.includes("第")) continue;
+	for (const textNode of walkTextNodes(document.body)) {
+		if (!textNode.data.includes("第")) continue;
 
 		const parent = textNode.parentElement;
 		if (!parent || parent.closest(EXCLUDED_SEARCH_SELECTOR)) continue;
@@ -295,13 +291,7 @@ function scrollToArticle(input: string) {
  * Highlights only the given text within the node.
  */
 function highlightText(node: HTMLElement, searchText: string) {
-	const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
-	const textNodes: Text[] = [];
-	for (let current = walker.nextNode(); current; current = walker.nextNode()) {
-		if (current instanceof Text) {
-			textNodes.push(current);
-		}
-	}
+	const textNodes = [...walkTextNodes(node)];
 	const first = textNodes[0];
 	const last = textNodes.at(-1);
 	if (!first || !last) return;
