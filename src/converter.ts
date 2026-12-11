@@ -82,7 +82,7 @@ const rules: ConversionRule[] = [
 		),
 		replace: (_, prefix, branches) =>
 			prefix +
-			branches.replace(
+			branches.replaceAll(
 				BRANCH_REGEX,
 				(__, n: string) => `の${convertNumeral(n, false)}`,
 			),
@@ -100,7 +100,7 @@ const rules: ConversionRule[] = [
 export function convertJapaneseNumeralToNumber(text: string): string {
 	let result = text;
 	for (const rule of rules) {
-		result = result.replace(rule.pattern, rule.replace);
+		result = result.replaceAll(rule.pattern, rule.replace);
 	}
 	// Rewrite 箇月 here so that it's also covered without a numeral (数箇月)
 	return result.replaceAll("箇月", "か月");

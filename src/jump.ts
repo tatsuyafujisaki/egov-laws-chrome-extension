@@ -128,11 +128,13 @@ function resetInputBuffer() {
 }
 
 function toFullWidth(s: string): string {
-	return s.replace(/\d/g, (m) => String.fromCharCode(m.charCodeAt(0) + 0xfee0));
+	return s.replaceAll(/\d/g, (m) =>
+		String.fromCharCode(m.charCodeAt(0) + 0xfee0),
+	);
 }
 
 function normalizeArticleText(text: string): string {
-	return text.replace(/[\s,]/g, "");
+	return text.replaceAll(/[\s,]/g, "");
 }
 
 function createArticleTarget(text: string): ArticleTarget {
