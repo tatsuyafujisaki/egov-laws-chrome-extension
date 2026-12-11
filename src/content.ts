@@ -16,7 +16,7 @@ function isInExcludedSubtree(element: Element | null): boolean {
 
 function convertTextNode(node: Text) {
 	const text = node.data;
-	if (!text || convertedTexts.get(node) === text) return;
+	if (convertedTexts.get(node) === text) return;
 	if (!KANJI_NUM_REGEX.test(text) && !text.includes("箇月")) return;
 
 	const newText = convertJapaneseNumeralToNumber(text);
