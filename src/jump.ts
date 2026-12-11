@@ -349,6 +349,13 @@ function triggerAutoJump() {
 	}, 500);
 }
 
+function setInputBuffer(value: string) {
+	inputBuffer = value;
+	updateHUD(inputBuffer);
+	resetInputBuffer();
+	triggerAutoJump();
+}
+
 document.addEventListener("keydown", (e) => {
 	if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
 
@@ -368,16 +375,10 @@ document.addEventListener("keydown", (e) => {
 			e.preventDefault();
 		}
 
-		inputBuffer += e.key;
-		updateHUD(inputBuffer);
-		resetInputBuffer();
-		triggerAutoJump();
+		setInputBuffer(inputBuffer + e.key);
 	} else if (e.key === "Backspace") {
 		if (inputBuffer.length > 0) {
-			inputBuffer = inputBuffer.slice(0, -1);
-			updateHUD(inputBuffer);
-			resetInputBuffer();
-			triggerAutoJump();
+			setInputBuffer(inputBuffer.slice(0, -1));
 		}
 	} else if (e.key === "Escape") {
 		inputBuffer = "";
