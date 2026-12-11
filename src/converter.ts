@@ -37,7 +37,6 @@ const UNITS = [
 // Units that are rewritten instead of kept as is
 const UNIT_REPLACEMENTS: Record<string, string> = {
 	パーセント: "%",
-	箇月: "か月",
 };
 
 interface ConversionRule {
@@ -103,7 +102,7 @@ export function convertJapaneseNumeralToNumber(text: string): string {
 	for (const rule of rules) {
 		result = result.replace(rule.pattern, rule.replace);
 	}
-	// Final cleanup for any missed 箇月
+	// Rewrite 箇月 here so that it's also covered without a numeral (数箇月)
 	return result.replaceAll("箇月", "か月");
 }
 
