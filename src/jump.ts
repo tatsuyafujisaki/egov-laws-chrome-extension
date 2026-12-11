@@ -16,7 +16,9 @@ const ARTICLE_HEADING_SELECTOR = HEADING_CLASS_SCORES.flatMap(({ fragments }) =>
 const EXCLUDED_SEARCH_SELECTOR = "a, script, style, noscript";
 const TOC_SELECTOR =
 	'aside, nav, [class*="side"], [class*="tree"], [id*="side"], [id*="tree"], [class*="toc"], [id*="toc"]';
-const ARTICLE_CONTINUATION_REGEX = /[\d０-９の]/;
+// Characters that, right after a match, mean that the match is only the
+// beginning of a longer article number (第1条 in 第10条 or 第1条の2).
+const ARTICLE_CONTINUATION = "[\\d０-９の]";
 
 const HUD_HTML = `
 	<div class="hud" popover="manual">
@@ -32,6 +34,11 @@ interface JumpHUD {
 	host: HTMLElement;
 	container: HTMLElement;
 	text: HTMLElement;
+}
+
+interface ArticleTarget {
+	text: string;
+	pattern: RegExp;
 }
 
 interface MatchCandidate {
@@ -128,29 +135,19 @@ function normalizeArticleText(text: string): string {
 	return text.replace(/[\s,]/g, "");
 }
 
-function findArticleMatchIndex(
-	normalizedText: string,
-	targetText: string,
-): number {
-	let fromIndex = 0;
-	while (fromIndex <= normalizedText.length - targetText.length) {
-		const index = normalizedText.indexOf(targetText, fromIndex);
-		if (index === -1) return -1;
-		const nextChar = normalizedText[index + targetText.length];
-		if (!nextChar || !ARTICLE_CONTINUATION_REGEX.test(nextChar)) {
-			return index;
-		}
-		fromIndex = index + 1;
-	}
-	return -1;
+function createArticleTarget(text: string): ArticleTarget {
+	return {
+		text,
+		pattern: new RegExp(`${RegExp.escape(text)}(?!${ARTICLE_CONTINUATION})`),
+	};
 }
 
 function findTargetMatch(
 	normalizedText: string,
-	targets: string[],
+	targets: ArticleTarget[],
 ): { index: number; text: string } | undefined {
-	for (const text of targets) {
-		const index = findArticleMatchIndex(normalizedText, text);
+	for (const { text, pattern } of targets) {
+		const index = normalizedText.search(pattern);
 		if (index !== -1) return { index, text };
 	}
 	return undefined;
@@ -160,7 +157,7 @@ function findTargetMatch(
  * Finds candidates among the article and paragraph headings, which is the
  * reliable way.
  */
-function findHeadingCandidates(targets: string[]): MatchCandidate[] {
+function findHeadingCandidates(targets: ArticleTarget[]): MatchCandidate[] {
 	const candidates: MatchCandidate[] = [];
 
 	for (const node of document.querySelectorAll(ARTICLE_HEADING_SELECTOR)) {
@@ -194,7 +191,7 @@ function findHeadingCandidates(targets: string[]): MatchCandidate[] {
  * Finds candidates by walking all text nodes. This is the fallback for pages
  * without recognizable headings.
  */
-function findTextCandidates(targets: string[]): MatchCandidate[] {
+function findTextCandidates(targets: ArticleTarget[]): MatchCandidate[] {
 	const candidates: MatchCandidate[] = [];
 	const seenNodes = new Set<HTMLElement>();
 
@@ -227,7 +224,7 @@ function findTextCandidates(targets: string[]): MatchCandidate[] {
 
 			const lastDai = normalizedText.lastIndexOf("第");
 			const tail = lastDai === -1 ? "" : normalizedText.slice(lastDai);
-			if (!tail || !targets.some((target) => target.startsWith(tail))) break;
+			if (!tail || !targets.some(({ text }) => text.startsWith(tail))) break;
 		}
 	}
 
@@ -254,7 +251,7 @@ function scrollToArticle(input: string) {
 		formatArticle(parts),
 		formatArticle(parts, toFullWidth),
 		formatArticle(parts, (part) => arabicToJapanese(Number(part))),
-	];
+	].map(createArticleTarget);
 
 	const headingCandidates = findHeadingCandidates(targets);
 	const candidates =
