@@ -6,13 +6,6 @@ const EXCLUDED_SELECTOR = "script, style, noscript, textarea, code, pre";
 
 const convertedTexts = new WeakMap<Text, string>();
 
-function isExcludedElement(element: Element): boolean {
-	return (
-		(element instanceof HTMLElement && element.isContentEditable) ||
-		element.matches(EXCLUDED_SELECTOR)
-	);
-}
-
 function isInExcludedSubtree(element: Element | null): boolean {
 	return (
 		!element ||
@@ -50,7 +43,7 @@ function walkAndConvert(root: Node) {
 		NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
 		(node) => {
 			if (node instanceof Element) {
-				return isExcludedElement(node)
+				return isInExcludedSubtree(node)
 					? NodeFilter.FILTER_REJECT
 					: NodeFilter.FILTER_SKIP;
 			}
