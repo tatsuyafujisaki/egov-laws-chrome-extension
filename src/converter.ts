@@ -94,10 +94,7 @@ const rules: ConversionRule[] = [
 			`[${KANJI_NUMS}]+([${KANJI_BIG_UNITS}])[${KANJI_NUMS}]*`,
 			"g",
 		),
-		replace: (match) => {
-			const val = japaneseToArabic(match);
-			return Number.isNaN(val) ? match : numberFormat.format(val);
-		},
+		replace: (match) => numberFormat.format(japaneseToArabic(match)),
 	},
 ];
 
@@ -123,10 +120,9 @@ function convertNumeral(str: string, useGrouping: boolean): string {
 		convertedInt !== "" &&
 		fracParts.length <= 1 &&
 		fracParts.every((part) => part !== "");
-	const num = Number(convertedInt);
 	const formattedInt =
-		useGrouping && isValidNumber && !Number.isNaN(num)
-			? numberFormat.format(num)
+		useGrouping && isValidNumber
+			? numberFormat.format(Number(convertedInt))
 			: convertedInt;
 	if (fracParts.length === 0) return formattedInt;
 	return [formattedInt, ...fracParts.map(mapDigits)].join(".");
