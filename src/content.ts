@@ -77,7 +77,6 @@ const observer = new MutationObserver((mutations) => {
 		} else if (
 			mutation.type === "characterData" &&
 			mutation.target instanceof Text &&
-			convertedTexts.get(mutation.target) !== mutation.target.data &&
 			!isInExcludedSubtree(mutation.target.parentElement)
 		) {
 			convertTextNode(mutation.target);
