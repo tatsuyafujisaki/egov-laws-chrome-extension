@@ -3,8 +3,15 @@ import hudCss from "./hud.css?inline";
 import { arabicToJapanese } from "./numeral-converter.ts";
 
 const JUMP_HIGHLIGHT_NAME = "egov-jump";
-const ARTICLE_HEADING_SELECTOR =
-	'[class*="ArticleTitle"], [class*="ParagraphNum"], [class*="paragraphtitle"]';
+// Class name fragments that identify headings. A heading earns each score once
+// if its class contains any of the fragments in that group.
+const HEADING_CLASS_SCORES = [
+	{ fragments: ["ArticleTitle", "paragraphtitle"], score: 1000 },
+	{ fragments: ["ParagraphNum"], score: 500 },
+];
+const ARTICLE_HEADING_SELECTOR = HEADING_CLASS_SCORES.flatMap(({ fragments }) =>
+	fragments.map((fragment) => `[class*="${fragment}"]`),
+).join(", ");
 const EXCLUDED_SEARCH_SELECTOR = "a, script, style, noscript";
 const TOC_SELECTOR =
 	'aside, nav, [class*="side"], [class*="tree"], [id*="side"], [id*="tree"], [class*="toc"], [id*="toc"]';
@@ -169,16 +176,12 @@ function findHeadingCandidates(targets: string[]): MatchCandidate[] {
 		);
 		if (!match) continue;
 
-		let score = 0;
-		const classAttr = node.className;
-		if (
-			classAttr.includes("ArticleTitle") ||
-			classAttr.includes("paragraphtitle")
-		) {
-			score += 1000;
+		let score = match.index === 0 ? 2000 : 0;
+		for (const group of HEADING_CLASS_SCORES) {
+			if (group.fragments.some((f) => node.className.includes(f))) {
+				score += group.score;
+			}
 		}
-		if (classAttr.includes("ParagraphNum")) score += 500;
-		if (match.index === 0) score += 2000;
 
 		candidates.push({ node, score, text: match.text });
 	}
