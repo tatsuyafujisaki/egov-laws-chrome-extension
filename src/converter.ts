@@ -8,6 +8,7 @@ import {
 
 const KANJI_NUMS_DOT = `${KANJI_NUMS}・`;
 const KANJI_UNIT_REGEX = new RegExp(`[${KANJI_UNITS}]`);
+const BRANCH_REGEX = new RegExp(`の([${KANJI_NUMS}]+)`, "g");
 const numberFormat = new Intl.NumberFormat("ja-JP");
 
 const UNITS = [
@@ -48,7 +49,8 @@ const rules: ConversionRule[] = [
 	// Fractions: 三分の二 -> 2/3
 	{
 		pattern: new RegExp(`([${KANJI_NUMS}]+)分の([${KANJI_NUMS}]+)`, "g"),
-		replace: (_, d, n) => `${fmt(n)}/${fmt(d)}`,
+		replace: (_, d, n) =>
+			`${convertNumeral(n, true)}/${convertNumeral(d, true)}`,
 	},
 	// Units with commas
 	{
@@ -56,7 +58,8 @@ const rules: ConversionRule[] = [
 			`([${KANJI_NUMS}][${KANJI_NUMS_DOT}]*)(${UNITS.join("|")})`,
 			"g",
 		),
-		replace: (_, n, unit) => `${fmt(n)}${UNIT_REPLACEMENTS[unit] ?? unit}`,
+		replace: (_, n, unit) =>
+			`${convertNumeral(n, true)}${UNIT_REPLACEMENTS[unit] ?? unit}`,
 	},
 	// Ordinals (no commas for article numbers usually)
 	{
@@ -64,25 +67,25 @@ const rules: ConversionRule[] = [
 			`第([${KANJI_NUMS}]+)(?![${KANJI_NUMS}])(?!取得者|債務者|者|方|般)`,
 			"g",
 		),
-		replace: (_, n) => `第${convertString(n)}`,
+		replace: (_, n) => `第${convertNumeral(n, false)}`,
 	},
 	{
 		pattern: new RegExp(
 			`前([${KANJI_NUMS}]+)(?![${KANJI_NUMS}])(?!方|般)`,
 			"g",
 		),
-		replace: (_, n) => `前${convertString(n)}`,
+		replace: (_, n) => `前${convertNumeral(n, false)}`,
 	},
 	{
 		pattern: new RegExp(
 			`([条項章節款目\\d])((?:の[${KANJI_NUMS}]+)+)(?![${KANJI_NUMS}])(?!方|般)`,
 			"g",
 		),
-		replace: (_: string, prefix: string, branches: string) =>
+		replace: (_, prefix, branches) =>
 			prefix +
 			branches.replace(
-				new RegExp(`の([${KANJI_NUMS}]+)`, "g"),
-				(__: string, n: string) => `の${convertString(n)}`,
+				BRANCH_REGEX,
+				(__, n: string) => `の${convertNumeral(n, false)}`,
 			),
 	},
 	// Large numbers without specific unit suffix (e.g. 二十万)
@@ -98,10 +101,6 @@ const rules: ConversionRule[] = [
 	},
 ];
 
-function fmt(kanji: string): string {
-	return convertNumeral(kanji, true);
-}
-
 export function convertJapaneseNumeralToNumber(text: string): string {
 	let result = text;
 	for (const rule of rules) {
@@ -113,10 +112,6 @@ export function convertJapaneseNumeralToNumber(text: string): string {
 
 function mapDigits(str: string): string {
 	return Array.from(str, (c) => String(JAPANESE_DIGIT_MAP[c] ?? c)).join("");
-}
-
-function convertString(str: string): string {
-	return convertNumeral(str, false);
 }
 
 function convertNumeral(str: string, useGrouping: boolean): string {
