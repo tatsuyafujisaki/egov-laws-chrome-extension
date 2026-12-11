@@ -12,9 +12,9 @@ export const JAPANESE_DIGIT_MAP: Record<string, number> = {
 };
 
 const POSITIONAL_UNITS: Record<string, number> = {
-	十: 10,
-	百: 100,
-	千: 1_000,
+	十: 1e1,
+	百: 1e2,
+	千: 1e3,
 };
 
 const BIG_UNIT_VALUES: Record<string, number> = {
@@ -43,7 +43,7 @@ export function arabicToJapanese(num: number): string {
 	let result = "";
 	let i = 0;
 	while (num > 0) {
-		let chunk = num % 10_000;
+		let chunk = num % 1e4;
 		let chunkStr = "";
 		let j = 0;
 		while (chunk > 0) {
@@ -56,7 +56,7 @@ export function arabicToJapanese(num: number): string {
 			j++;
 		}
 		if (chunkStr) result = chunkStr + (BIG_UNITS[i] ?? "") + result;
-		num = Math.floor(num / 10_000);
+		num = Math.floor(num / 1e4);
 		i++;
 	}
 	return result;
